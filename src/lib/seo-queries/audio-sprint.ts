@@ -75,8 +75,12 @@ const AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENDS_AT_MS = Date.parse(
   AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENDS_AT,
 );
 
-/** Build-time switch for the «Вкус жизни» cabinet tab and dashboard banner. */
-export const AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENABLED: boolean = true;
+/**
+ * Build-time switch for the author-facing promo. Off since the sprint ended
+ * (owner, 30.11.2026): the promo renders identically on the server and in the
+ * browser and never depends on the visitor's clock.
+ */
+export const AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENABLED: boolean = false;
 
 /** true while the «Вкус жизни» window is open (pure, time injectable). */
 export function isAudioSprintVkusZhizniPromoActive(
@@ -87,7 +91,12 @@ export function isAudioSprintVkusZhizniPromoActive(
   return at < AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENDS_AT_MS;
 }
 
-/** Whether the author UI shows the «Вкус жизни» promo (tab + banner). */
+/**
+ * Whether the author UI shows the «Вкус жизни» promo (tab + banner).
+ * With the switch off no clock is read, so SSR and hydration always agree.
+ * If the switch is ever turned on, the promo still hides itself after the
+ * sprint end date. The sprint page, landing, reservations and admin stay.
+ */
 export function isAudioSprintVkusZhizniPromoVisible(
   now?: Date | number,
 ): boolean {

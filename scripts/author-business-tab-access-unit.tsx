@@ -28,7 +28,10 @@ import {
   isAuthorCabinetBusinessAdmissionEnabled,
 } from "../src/lib/author-dashboard/business-access";
 import { resolveAuthorStatusView } from "../src/lib/author-dashboard/author-status";
-import { isAudioSprintVkusZhizniPromoVisible } from "../src/lib/seo-queries/audio-sprint";
+import {
+  AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENABLED,
+  isAudioSprintVkusZhizniPromoVisible,
+} from "../src/lib/seo-queries/audio-sprint";
 
 const ROOT = path.resolve(__dirname, "..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
@@ -169,11 +172,18 @@ async function main() {
     assert.ok(!text.includes("Осень звучит"), `no sprint tab on ${pathname}`);
     assert.ok(!text.includes("до 18 октября"), `no sprint deadline badge on ${pathname}`);
     assert.equal(linksTo(nav.container, "/author-dashboard/audio-sprints/osen-zvuchit-2026").length, 0);
-    // «Вкус жизни» (14–29.11.2026) has its own highlighted tab while its window is open.
+    // «Вкус жизни» ended 29.11.2026: the promo switch is off, so the highlighted
+    // tab is hidden (the sprint page stays reachable by URL), whatever the clock says.
+    assert.equal(AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENABLED, false);
+    assert.equal(isAudioSprintVkusZhizniPromoVisible(), false);
+    assert.equal(isAudioSprintVkusZhizniPromoVisible(new Date("2026-11-20T12:00:00+03:00")), false);
+    assert.equal(isAudioSprintVkusZhizniPromoVisible(new Date("2020-01-01T00:00:00Z")), false);
     assert.equal(
       linksTo(nav.container, "/author-dashboard/audio-sprints/vkus-zhizni-2026").length,
-      isAudioSprintVkusZhizniPromoVisible() ? 1 : 0,
+      0,
     );
+    assert.ok(!text.includes("Аудиоспринт «Вкус жизни»"), `no vkus tab on ${pathname}`);
+    assert.ok(!text.includes("до 29 ноября"), `no vkus deadline badge on ${pathname}`);
     assert.equal(linksTo(nav.container, "/author-dashboard/seo-opportunities").length, 1);
     assert.equal(linksTo(nav.container, "/author-dashboard/stats").length, 1);
     await nav.cleanup();
@@ -198,14 +208,10 @@ async function main() {
     );
     assert.ok(dashboardHtml.includes("Продукты текущего проекта"), "dashboard rendered");
     assert.ok(!dashboardHtml.includes("Осень звучит"), "no sprint banner or tab on the dashboard");
-    assert.ok(
-      dashboardHtml.includes("Вкус жизни · АудиоСпринт") === isAudioSprintVkusZhizniPromoVisible(),
-      "«Вкус жизни» banner only while its sprint runs",
-    );
-    if (!isAudioSprintVkusZhizniPromoVisible()) {
-      assert.ok(!dashboardHtml.includes("призовой фонд"), "no prize-fund promo on the dashboard");
-    }
-    assert.ok(!dashboardHtml.includes('href="/osen-zvuchit"'), "no link to the sprint landing");
+    assert.ok(!dashboardHtml.includes("Вкус жизни · АудиоСпринт"), "no vkus banner on the dashboard");
+    assert.ok(!dashboardHtml.includes('href="/vkus-zhizni"'), "no link to the vkus landing");
+    assert.ok(!dashboardHtml.includes("призовой фонд"), "no prize-fund promo on the dashboard");
+    assert.ok(!dashboardHtml.includes('href="/osen-zvuchit"'), "no link to the autumn sprint landing");
   }
 
   // On the Business page itself the page already renders the notice: no duplicate from the nav.

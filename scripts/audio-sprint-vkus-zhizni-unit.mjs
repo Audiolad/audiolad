@@ -134,8 +134,16 @@ assert.match(navSrc, /const autumn = item\.label === AUTUMN_NAV_LABEL \|\| vkus;
 assert.match(navSrc, /до 29 ноября/);
 assert.match(sprintLib, /AUDIO_SPRINT_VKUS_ZHIZNI_NAV_LABEL = "Аудиоспринт «Вкус жизни»";/);
 assert.match(sprintLib, /AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENDS_AT = "2026-11-30T00:00:00\+03:00";/);
+// t1681u: promo switch off after 29.11.2026; tab/banner stay gated, landing and sprint page stay.
+assert.match(sprintLib, /AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENABLED: boolean = false;/);
+assert.match(
+  sprintLib,
+  /if \(!AUDIO_SPRINT_VKUS_ZHIZNI_PROMO_ENABLED\) return false;\s*return isAudioSprintVkusZhizniPromoActive\(now \?\? Date\.now\(\)\);/,
+);
 const dashSrc = readFileSync(path.join(root, "src/components/author-dashboard/AuthorDashboardClient.tsx"), "utf8");
 assert.match(dashSrc, /\{vkusPromoVisible \? \(\s*<Link\s+href="\/vkus-zhizni"[\s\S]*?Вкус жизни · АудиоСпринт[\s\S]*?<\/Link>\s*\) : null\}/);
+assert.match(dashSrc, /const vkusPromoVisible = isAudioSprintVkusZhizniPromoVisible\(\)/);
+assert.match(navSrc, /const vkusPromoVisible = isAudioSprintVkusZhizniPromoVisible\(\)/);
 const listLib = readFileSync(path.join(root, "src/lib/seo-queries/list-audio-sprint-queries.ts"), "utf8");
 assert.match(listLib, /\.in\("slug", \[\.\.\.AUDIO_SPRINT_ENABLED_SLUGS\]\)/);
 const sprintPage = readFileSync(path.join(root, "src/app/(platform)/author-dashboard/audio-sprints/[slug]/page.tsx"), "utf8");

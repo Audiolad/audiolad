@@ -308,7 +308,7 @@ export default function AuthorDashboardNav({
           },
         ]
       : []),
-    // «Вкус жизни» (14–29.11.2026): highlighted tab while the sprint runs.
+    // «Вкус жизни» (14–29.11.2026): highlighted tab only while the promo switch is on; the page stays reachable by URL.
     ...(vkusPromoVisible
       ? [
           {
