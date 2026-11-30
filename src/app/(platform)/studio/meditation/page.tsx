@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import AudioladHorizontalLogo from "@/components/brand/AudioladHorizontalLogo";
+import LegalFooter from "@/components/LegalFooter";
 import { buildStudioMeditationMetadata } from "@/lib/seo/public-page-metadata";
 import {
   STUDIO_MEDITATION_AUDIENCES,
@@ -387,6 +388,9 @@ export default function StudioMeditationPage() {
             </Link>
           </div>
         </section>
+      </div>
+      <div className="px-5 pb-6 sm:px-8 lg:px-10">
+        <LegalFooter className="mt-6" showMaxLink />
       </div>
     </main>
   );
