@@ -369,7 +369,7 @@ export default function AuthorDashboardClient({
         </Link>
       ) : null}
 
-      {/* AudioSprint «Вкус жизни» promo while the sprint runs (14–29.11.2026). */}
+      {/* AudioSprint «Вкус жизни» promo (14–29.11.2026); hidden when the promo switch is off. */}
       {vkusPromoVisible ? (
         <Link
           href="/vkus-zhizni"
