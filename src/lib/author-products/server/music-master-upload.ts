@@ -167,7 +167,9 @@ export async function startMusicMasterDirectUpload(input: {
 
   const assetId = randomUUID();
   const storagePath = buildMusicMasterStoragePath(input.practiceId, input.audioId, assetId, detectProductAudioSourceFormat(input.fileName) === "ogg" ? "ogg" : "wav");
-  const storageProvider = newMusicMasterStorageProvider();
+  const storageProvider = newMusicMasterStorageProvider(process.env, {
+    practiceId: input.practiceId,
+  });
   let uploadGeneration: number;
   try {
     uploadGeneration = await claimMusicTrackUploadGeneration({

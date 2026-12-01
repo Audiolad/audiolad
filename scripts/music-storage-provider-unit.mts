@@ -6,6 +6,7 @@ import {
 } from "../src/lib/music-storage/s3-signing";
 import {
   musicStorageLocation,
+  musicMastersS3PilotPracticeIds,
   newMusicMasterStorageProvider,
   readMusicStorageProvider,
 } from "../src/lib/music-storage/server";
@@ -60,6 +61,37 @@ assert.equal(
 );
 assert.throws(
   () => newMusicMasterStorageProvider({ MUSIC_MASTERS_UPLOAD_PROVIDER: "other" }),
+  /unsupported_music_storage_provider/,
+);
+
+const PILOT = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+const OTHER = "11111111-2222-4333-8444-555555555555";
+const pilotEnv = { MUSIC_MASTERS_S3_PILOT_PRACTICE_IDS: ` ${PILOT.toUpperCase()}, not-a-uuid ,,` };
+assert.deepEqual([...musicMastersS3PilotPracticeIds(pilotEnv)], [PILOT]);
+assert.equal(musicMastersS3PilotPracticeIds({}).size, 0);
+assert.equal(newMusicMasterStorageProvider(pilotEnv, { practiceId: PILOT }), "timeweb_s3");
+assert.equal(newMusicMasterStorageProvider(pilotEnv, { practiceId: OTHER }), "supabase_file");
+assert.equal(newMusicMasterStorageProvider(pilotEnv), "supabase_file");
+assert.equal(newMusicMasterStorageProvider({}, { practiceId: PILOT }), "supabase_file");
+assert.equal(
+  newMusicMasterStorageProvider(
+    { ...pilotEnv, MUSIC_MASTERS_UPLOAD_PROVIDER: "supabase_file" },
+    { practiceId: PILOT },
+  ),
+  "timeweb_s3",
+);
+assert.equal(
+  newMusicMasterStorageProvider(
+    { MUSIC_MASTERS_UPLOAD_PROVIDER: "timeweb_s3" },
+    { practiceId: OTHER },
+  ),
+  "timeweb_s3",
+);
+assert.throws(
+  () => newMusicMasterStorageProvider(
+    { ...pilotEnv, MUSIC_MASTERS_UPLOAD_PROVIDER: "other" },
+    { practiceId: PILOT },
+  ),
   /unsupported_music_storage_provider/,
 );
 
