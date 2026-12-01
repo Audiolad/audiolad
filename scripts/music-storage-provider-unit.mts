@@ -95,4 +95,35 @@ assert.throws(
   /unsupported_music_storage_provider/,
 );
 
+const PILOT_2 = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+assert.equal(
+  musicMastersS3PilotPracticeIds({ MUSIC_MASTERS_S3_PILOT_PRACTICE_IDS: "not-a-uuid, 123 ,," }).size,
+  0,
+);
+assert.equal(
+  newMusicMasterStorageProvider(
+    { MUSIC_MASTERS_S3_PILOT_PRACTICE_IDS: "not-a-uuid, 123" },
+    { practiceId: PILOT },
+  ),
+  "supabase_file",
+);
+const spacedEnv = { MUSIC_MASTERS_S3_PILOT_PRACTICE_IDS: `${PILOT}\n  ${PILOT_2}\t` };
+assert.deepEqual([...musicMastersS3PilotPracticeIds(spacedEnv)].sort(), [PILOT, PILOT_2].sort());
+assert.equal(newMusicMasterStorageProvider(spacedEnv, { practiceId: PILOT_2 }), "timeweb_s3");
+assert.equal(newMusicMasterStorageProvider(spacedEnv, { practiceId: OTHER }), "supabase_file");
+assert.equal(
+  newMusicMasterStorageProvider(
+    { ...pilotEnv, MUSIC_MASTERS_UPLOAD_PROVIDER: "timeweb_s3" },
+    { practiceId: OTHER },
+  ),
+  "timeweb_s3",
+);
+assert.equal(
+  newMusicMasterStorageProvider(
+    { ...pilotEnv, MUSIC_MASTERS_UPLOAD_PROVIDER: "timeweb_s3" },
+    { practiceId: PILOT },
+  ),
+  "timeweb_s3",
+);
+
 console.log("music storage provider unit: ok");
