@@ -72,13 +72,47 @@ export function musicStorageLocation(input: MusicStorageLocation): {
   };
 }
 
+const PILOT_PRACTICE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Practice ids from MUSIC_MASTERS_S3_PILOT_PRACTICE_IDS (comma or whitespace
+ * separated UUIDs). Invalid entries are ignored so a typo never breaks
+ * uploads for other authors; it only keeps that practice on supabase_file.
+ */
+export function musicMastersS3PilotPracticeIds(
+  env: NodeJS.Dict<string> = process.env,
+): Set<string> {
+  const raw = clean(env.MUSIC_MASTERS_S3_PILOT_PRACTICE_IDS);
+  const ids = new Set<string>();
+  if (!raw) return ids;
+  for (const part of raw.split(/[\s,]+/)) {
+    const id = part.trim().toLowerCase();
+    if (PILOT_PRACTICE_ID_PATTERN.test(id)) ids.add(id);
+  }
+  return ids;
+}
+
+/**
+ * Provider for a NEW master upload.
+ * - MUSIC_MASTERS_UPLOAD_PROVIDER=timeweb_s3 switches every author (global).
+ * - Otherwise only practices listed in MUSIC_MASTERS_S3_PILOT_PRACTICE_IDS
+ *   upload to timeweb_s3 (pilot); everyone else stays on supabase_file.
+ */
 export function newMusicMasterStorageProvider(
   env: NodeJS.Dict<string> = process.env,
+  context: { practiceId?: string | null } = {},
 ): MusicStorageProvider {
   const configured = clean(env.MUSIC_MASTERS_UPLOAD_PROVIDER);
-  if (!configured || configured === "supabase_file") return "supabase_file";
   if (configured === "timeweb_s3") return "timeweb_s3";
-  throw new MusicStorageConfigurationError("unsupported_music_storage_provider");
+  if (configured && configured !== "supabase_file") {
+    throw new MusicStorageConfigurationError("unsupported_music_storage_provider");
+  }
+  const practiceId = context.practiceId?.trim().toLowerCase();
+  if (practiceId && musicMastersS3PilotPracticeIds(env).has(practiceId)) {
+    return "timeweb_s3";
+  }
+  return "supabase_file";
 }
 
 function readTimewebS3Config(env: NodeJS.Dict<string> = process.env): {
