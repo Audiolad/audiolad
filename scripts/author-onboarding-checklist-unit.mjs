@@ -27,6 +27,7 @@ import {
   hasAnyPublishedAuthorProduct,
   isAuthorProfileMinimumComplete,
   isFreeOnboardingReadyForCommercial,
+  isPublishedFreeProductForOnboarding,
   parseAuthorOnboardingShellCollapsedPreference,
   parseAuthorOnboardingUiPreference,
   resolveAuthorOpportunitiesShellExpanded,
@@ -597,6 +598,86 @@ function testPreparePublishPromotionAndComplete() {
     ],
   });
   assert.equal(inactivePromo.steps[4].completed, false);
+}
+
+function testPublishedAudioPostCompletesOnboardingPublish() {
+  const profile = {
+    short_positioning: "Позиционирование",
+    full_bio: "О себе",
+    avatar_url: "https://cdn.example/avatar.jpg",
+  };
+
+  assert.equal(
+    isPublishedFreeProductForOnboarding({
+      status: "published",
+      is_free: true,
+      price: 0,
+    }),
+    true,
+  );
+  assert.equal(
+    isPublishedFreeProductForOnboarding({
+      status: "draft",
+      is_free: true,
+      price: 0,
+    }),
+    false,
+  );
+
+  const publishedAudioPost = evaluate({
+    profile,
+    products: [
+      product(
+        {
+          id: "audio-post-1",
+          title: "Аудиопост",
+          slug: "audiopost",
+          status: "published",
+          is_free: true,
+          price: 0,
+          product_kind: "audio_post",
+          updated_at: "2026-11-21T17:19:59.000Z",
+        },
+        readyReadiness(),
+      ),
+    ],
+  });
+
+  assert.equal(publishedAudioPost.steps[1].completed, true);
+  assert.equal(publishedAudioPost.steps[2].completed, true);
+  assert.equal(publishedAudioPost.steps[3].completed, true);
+  assert.equal(publishedAudioPost.steps[3].active, false);
+  assert.equal(publishedAudioPost.steps[4].completed, false);
+  assert.equal(publishedAudioPost.steps[4].active, true);
+  assert.equal(publishedAudioPost.completedCount, 4);
+  assert.equal(publishedAudioPost.readyForCommercial, false);
+  assert.equal(publishedAudioPost.publishedProductId, "audio-post-1");
+  assert.equal(publishedAudioPost.publishedProductSlug, "audiopost");
+  assert.equal(publishedAudioPost.steps[3].ctaLabel, "Открыть страницу продукта");
+  assert.match(publishedAudioPost.steps[3].ctaHref, /audiopost/);
+
+  // Already-published audio_post still completes prepare/publish even if
+  // readiness later looks incomplete.
+  const publishedWithoutReady = evaluate({
+    profile,
+    products: [
+      product(
+        {
+          id: "audio-post-2",
+          title: "Аудиопост",
+          slug: "audiopost-2",
+          status: "published",
+          is_free: true,
+          price: 0,
+          product_kind: "audio_post",
+        },
+        emptyDraftReadiness(),
+      ),
+    ],
+  });
+  assert.equal(publishedWithoutReady.steps[2].completed, true);
+  assert.equal(publishedWithoutReady.steps[3].completed, true);
+  assert.equal(publishedWithoutReady.readyForCommercial, false);
 }
 
 function testUiPreferenceStorage() {
@@ -1344,6 +1425,7 @@ function main() {
   testAnyMeaningfulProfileContent();
   testFreeProductGate();
   testPreparePublishPromotionAndComplete();
+  testPublishedAudioPostCompletesOnboardingPublish();
   testUiPreferenceStorage();
   testAuthorOpportunitiesShell();
   testSourceGuards();

@@ -263,4 +263,29 @@ assert.equal(
   false,
 );
 
+// Onboarding publish step counts a published free audio_post; commercial gate does not.
+{
+  const state = evaluateAuthorOnboardingChecklist({
+    authorId: "a1",
+    authorSlug: "author",
+    profile,
+    products: [
+      product({
+        id: "audio-post-1",
+        status: "published",
+        is_free: true,
+        price: 0,
+        product_kind: "audio_post",
+        readiness: readyReadiness(),
+      }),
+    ],
+    campaigns: [],
+  });
+  assert.equal(state.readyForCommercial, false);
+  assert.equal(
+    state.steps.find((step) => step.id === "publish_product")?.completed,
+    true,
+  );
+}
+
 console.log("commercial-application-free-product-gate-unit: ok");

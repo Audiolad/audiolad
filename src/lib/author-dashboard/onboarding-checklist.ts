@@ -267,6 +267,21 @@ export function isPublishedProduct(
   return product.status === "published";
 }
 
+/**
+ * Completes the free-start step «Опубликуйте первый продукт».
+ * Any live published free zero-price product counts, including audio_post.
+ * The commercial-application gate stays stricter (practice and music only).
+ */
+export function isPublishedFreeProductForOnboarding(
+  product: Pick<AuthorOnboardingProductInput, "status" | "is_free" | "price">,
+): boolean {
+  return (
+    isPublishedProduct(product) &&
+    product.is_free === true &&
+    product.price === 0
+  );
+}
+
 export function isActivePromotionForPublishedProduct(
   campaign: AuthorOnboardingCampaignInput,
 ): boolean {
@@ -402,20 +417,19 @@ export function evaluateAuthorOnboardingChecklist(input: {
   const freeProducts = nonArchived.filter((product) => product.is_free);
   const paidOnlyNonArchived =
     nonArchived.length > 0 && freeProducts.length === 0;
-  const publishedFreeProducts = nonArchived.filter((product) =>
-    hasPublishedFreeProductForCommercialGate([product]),
+  const publishedOnboardingProducts = nonArchived.filter(
+    isPublishedFreeProductForOnboarding,
   );
   const focusProduct = selectFocusProduct(products);
-  const publishedProduct = publishedFreeProducts[0] ?? null;
+  const publishedProduct = publishedOnboardingProducts[0] ?? null;
 
   const profileComplete = isAuthorProfileMinimumComplete(profile);
   const freeProductComplete = freeProducts.length > 0;
   const prepareComplete = nonArchived.some(
     (product) =>
-      hasPublishedFreeProductForCommercialGate([product]) || product.readiness.ok,
+      isPublishedFreeProductForOnboarding(product) || product.readiness.ok,
   );
-  // Publish step and commercial unlock share the same published-free predicate.
-  const publishComplete = publishedFreeProducts.length > 0;
+  const publishComplete = publishedOnboardingProducts.length > 0;
   const promotionComplete = campaigns.some(isActivePromotionForPublishedProduct);
 
   const completionFlags = [
