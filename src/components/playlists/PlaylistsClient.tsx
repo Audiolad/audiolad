@@ -26,6 +26,7 @@ type PlaylistsClientProps = {
   editorialPlaylists: EditorialPlaylistListItem[];
   canCreateEditorial: boolean;
   loadError: boolean;
+  initialCreate?: boolean;
 };
 
 type DialogMode =
@@ -113,9 +114,15 @@ export default function PlaylistsClient({
   editorialPlaylists,
   canCreateEditorial,
   loadError,
+  initialCreate = false,
 }: PlaylistsClientProps) {
   const router = useRouter();
-  const [dialog, setDialog] = useState<DialogMode>({ type: "closed" });
+  const [dialog, setDialog] = useState<DialogMode>(() => ({
+    type:
+      initialCreate && !loadError && playlists.length < PLAYLIST_MAX_PER_USER
+        ? "create"
+        : "closed",
+  }));
   const [menuId, setMenuId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [visibility, setVisibility] = useState<PlaylistVisibility>("private");
@@ -129,6 +136,23 @@ export default function PlaylistsClient({
 
   const atLimit = playlists.length >= PLAYLIST_MAX_PER_USER;
   const busy = submitting || isPending;
+
+  useEffect(() => {
+    if (!initialCreate || typeof window === "undefined") {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("create") !== "1") {
+      return;
+    }
+
+    url.searchParams.delete("create");
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    // Avoid router.replace: a searchParam change can remount this client
+    // and close the create dialog before the user sees it.
+    window.history.replaceState(window.history.state, "", next);
+  }, [initialCreate]);
 
   useEffect(() => {
     if (!toast) {

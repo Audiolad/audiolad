@@ -1,5 +1,6 @@
 import PlaylistsClient from "@/components/playlists/PlaylistsClient";
 import { hasPermission } from "@/lib/auth/platform-access";
+import { buildAuthRouteHref } from "@/lib/auth/routes";
 import {
   listEditablePlatformPlaylists,
   listEditorialPlaylists,
@@ -10,7 +11,13 @@ import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function PlaylistsPage() {
+export default async function PlaylistsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ create?: string }>;
+}) {
+  const { create } = await searchParams;
+  const initialCreate = create === "1";
   const supabase = await createClient();
 
   const {
@@ -18,7 +25,12 @@ export default async function PlaylistsPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/auth/sign-in");
+    redirect(
+      buildAuthRouteHref(
+        "/auth/sign-in",
+        initialCreate ? "/playlists?create=1" : "/playlists",
+      ),
+    );
   }
 
   const { playlists, error } = await listOwnedPlaylists(supabase, {
@@ -82,6 +94,7 @@ export default async function PlaylistsPage() {
       editorialPlaylists={editorialPlaylists}
       canCreateEditorial={canCreateEditorial}
       loadError={Boolean(error)}
+      initialCreate={initialCreate}
     />
   );
 }
