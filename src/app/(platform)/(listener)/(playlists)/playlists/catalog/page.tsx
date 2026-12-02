@@ -1,5 +1,8 @@
+import Link from "next/link";
+
 import PlaylistCatalogSearch from "@/components/playlists/catalog/PlaylistCatalogSearch";
 import PlaylistGrid from "@/components/playlists/catalog/PlaylistGrid";
+import { buildAuthRouteHref } from "@/lib/auth/routes";
 import { loadPlaylistCatalogPage } from "@/lib/playlists/catalog-page";
 import { PLAYLIST_CATALOG_SIGN_IN_RETURN_PATH } from "@/lib/playlists/catalog-save";
 import { resolvePlaylistCatalogActiveTopicKey } from "@/lib/playlists/listing-filters";
@@ -35,6 +38,28 @@ export default async function PlaylistCatalogPage({
         sort={query.sort}
         topic={activeTopicKey}
       />
+
+      <nav
+        aria-label="Личные плейлисты"
+        className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"
+      >
+        <Link
+          href={
+            isAuthenticated
+              ? "/playlists?create=1"
+              : buildAuthRouteHref("/auth/sign-in", "/playlists?create=1")
+          }
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#7042c5] px-5 py-3 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7042c5]"
+        >
+          Создать свой плейлист
+        </Link>
+        <Link
+          href="/playlists"
+          className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#ddcfef] px-5 py-3 text-sm font-semibold text-[#7042c5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7042c5]"
+        >
+          Мои плейлисты
+        </Link>
+      </nav>
 
       <div className="listener-playlists-catalog-content">
         {listing.items.length === 0 ? (
