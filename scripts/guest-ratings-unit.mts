@@ -759,6 +759,8 @@ function testSurfacesAndRegisteredRegression() {
   const readAggregate = read("src/lib/ratings/read.ts");
   assert.match(readAggregate, /isGuestRatingsIncludedInPublicAggregate/);
   assert.match(readAggregate, /return registered;/);
+  assert.doesNotMatch(readAggregate, /console\.error\(/);
+  assert.match(readAggregate, /logListenStorageFailure\("guest_rating_include"/);
 
   const maxPlayer = read("src/components/max/MaxAudioPlayer.tsx");
   const listenClient = read("src/lib/ratings/guest/listen-client.ts");

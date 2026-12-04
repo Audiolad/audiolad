@@ -589,6 +589,9 @@ function testSourceContracts() {
     "src/app/api/listen/product/[slug]/[productSlug]/rating/route.ts",
   );
   const legacyRoute = read("src/app/api/listen/legacy/[slug]/rating/route.ts");
+  assert.doesNotMatch(legacyRoute, /console\.error\(/);
+  assert.match(legacyRoute, /logListenStorageFailure\("practice_rating_legacy_get"/);
+  assert.match(legacyRoute, /logListenStorageFailure\("practice_rating_legacy_put"/);
   const database = read("docs/DATABASE.md");
   const previewAccess = read("src/lib/listen/preview-access.ts");
   const feature = read("src/lib/ratings/feature.ts");
