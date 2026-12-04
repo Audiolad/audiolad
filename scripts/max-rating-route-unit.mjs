@@ -30,7 +30,7 @@ function init(extra = {}) {
   return Object.entries(fields).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&") + `&hash=${hash}`;
 }
 
-function request(body) {
+function request(body, headers = {}) {
   return new Request(`${MAX_ORIGIN}${MAX_RATING_PATH}`, {
     method: "POST",
     headers: {
@@ -38,6 +38,7 @@ function request(body) {
       origin: MAX_ORIGIN,
       "sec-fetch-site": "same-origin",
       "content-type": "application/json",
+      ...headers,
     },
     body: JSON.stringify(body),
   });
@@ -46,6 +47,10 @@ function request(body) {
 process.env.MAX_BOT_TOKEN = token;
 let reads = 0;
 let writes = 0;
+let storageThrows = false;
+const warnings = [];
+const originalWarn = console.warn;
+console.warn = (...args) => warnings.push(args);
 
 setResolveMaxNativeUserForTests(async (provider, id) => {
   assert.equal(provider, MAX_EXTERNAL_IDENTITY_PROVIDER);
@@ -53,7 +58,10 @@ setResolveMaxNativeUserForTests(async (provider, id) => {
   return { ok: true, userId: linkedUserId };
 });
 setMaxRatingDepsForTests({
-  createClient: () => ({}),
+  createClient: () => {
+    if (storageThrows) throw new Error("PRIVATE_STORAGE_CONFIG");
+    return {};
+  },
   getPractice: async () => ({
     error: false,
     practice: {
@@ -162,7 +170,35 @@ try {
   }));
   assert.equal(response.status, 400);
   assert.equal((await response.json()).reason, "invalid_stars");
+
+  const valid = { initData: init(), authorSlug: "author", productSlug: "product", stars: 5 };
+  for (const [headers, status, reason] of [
+    [{ host: "audiolad.ru" }, 404, "forbidden_host"],
+    [{ origin: "https://attacker.example" }, 403, "forbidden_origin"],
+    [{ "sec-fetch-site": "cross-site" }, 403, "forbidden_origin"],
+  ]) {
+    response = await POST(request(valid, headers));
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).reason, reason);
+  }
+  response = await POST(request({ ...valid, initData: init({ auth_date: String(Math.floor(Date.now() / 1000) - 7200) }) }));
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).reason, "expired");
+  storageThrows = true;
+  response = await POST(request(valid));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).reason, "storage_unavailable");
+  assert.equal(writes, writesBefore);
+  const logs = JSON.stringify(warnings);
+  for (const code of ["invalid_hash", "unlinked", "expired", "forbidden_host", "forbidden_origin", "storage_unavailable"]) {
+    assert.ok(logs.includes(code), code);
+  }
+  assert.ok(!logs.includes(valid.initData));
+  assert.ok(!logs.includes(token));
+  assert.ok(!logs.includes("PRIVATE_STORAGE_CONFIG"));
+
 } finally {
+  console.warn = originalWarn;
   setResolveMaxNativeUserForTests(null);
   setMaxRatingDepsForTests(null);
 }

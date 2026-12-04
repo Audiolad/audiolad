@@ -47,6 +47,30 @@ export function messageForPracticeRatingError(
     return RATING_NOT_ELIGIBLE_COPY;
   }
 
+  if (error === "unlinked") {
+    return "Свяжите MAX с аккаунтом AudioLad в профиле мини-приложения, чтобы сохранить оценку.";
+  }
+  if (["unauthorized", "empty_init_data", "missing_user", "missing_user_id"].includes(error ?? "")) {
+    return "Войдите в аккаунт AudioLad. В MAX откройте мини-приложение заново, чтобы обновить сессию.";
+  }
+  if (["expired", "future", "invalid_hash", "missing_hash"].includes(error ?? "")) {
+    return "Сессия MAX недействительна или истекла. Закройте и заново откройте мини-приложение.";
+  }
+  if (["forbidden_host", "forbidden_origin"].includes(error ?? "")) {
+    return "Откройте AudioLad через мини-приложение MAX и попробуйте ещё раз.";
+  }
+  if (error === "forbidden") {
+    return "Сейчас у вас нет доступа к оценке этой практики. Проверьте доступ в аккаунте.";
+  }
+  if (error === "rate_limited") {
+    return "Слишком много попыток. Подождите минуту и попробуйте ещё раз.";
+  }
+  if (error === "not_found") {
+    return "Практика больше недоступна. Обновите страницу.";
+  }
+  if (error === "invalid_stars") {
+    return "Выберите оценку от 1 до 5 звёзд.";
+  }
   return "Не удалось сохранить оценку. Попробуйте ещё раз.";
 }
 

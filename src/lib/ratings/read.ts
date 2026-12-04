@@ -11,6 +11,7 @@ import {
   type PracticeRatingAggregate,
   type PracticeRatingOwnState,
 } from "@/lib/ratings/types";
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
 type RatingRow = {
@@ -117,7 +118,7 @@ export async function getPracticeRatingAggregate(
     const guest = await getGuestOnlyPracticeRatingAggregate(practiceId, client);
     return combineRatingAggregates(registered, guest);
   } catch (error) {
-    console.error("guest_rating_include_failed", error);
+    logListenStorageFailure("guest_rating_include", error);
     return registered;
   }
 }

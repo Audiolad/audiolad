@@ -67,9 +67,9 @@ async function loadPractice(
   | { ok: true; practice: PublicPracticeRow; supabase: SupabaseClient }
   | { ok: false; status: number; reason: string }
 > {
-  const supabase = client();
   const getPractice = listenStatsDeps?.getPractice ?? getPracticeByAuthorAndSlug;
   try {
+    const supabase = client();
     const loaded = await getPractice(supabase, authorSlug, productSlug);
     if (loaded.error) return { ok: false, status: 503, reason: "storage_unavailable" };
     if (!loaded.practice) return { ok: false, status: 404, reason: "not_found" };
