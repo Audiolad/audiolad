@@ -4,9 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   applyPlaylistListingSavedState,
-  buildPlaylistCatalogListingSelect,
-  buildPlaylistListingNewestCursorFilter,
+  PLAYLIST_CATALOG_LISTING_SELECT,
   buildPlaylistListingSearchOrFilter,
+  matchesPlaylistListingAccessFilter,
   loadPlaylistListingAccessByIds,
   mapPlaylistCatalogRowToCandidate,
   signPlaylistListingCovers,
@@ -90,32 +90,70 @@ export async function listAuthorPlaylists(
     const topicKeys = normalizePlaylistTopicKeys(query.topic);
     const search = buildPlaylistListingSearchOrFilter(query.q);
     const cursor = decodePlaylistListingCursor(query.cursor);
-    // Each chunk contributes its first 13 rows; merging preserves global keyset
-    // order without a large PostgREST IN header or a 1000-row truncation.
+    // playlist_topics RLS only exposes topics of listed (listed_at NOT NULL)
+    // playlists, so topic filtering and topic hydration for author playlists
+    // use the service client. Only playlist_id and public topic keys are read.
+    // All candidates are read (paged) and filtered/paginated in memory so that
+    // topic and access filters never break the keyset order.
     const candidates: AuthorPlaylistRow[] = [];
     for (const owners of chunkIds(ownerIds)) {
-      let request = supabase.from("playlists")
-        .select(`${buildPlaylistCatalogListingSelect(query.topic)}, user_id, owner_type`)
-        .eq("owner_type", "user").eq("is_editorial", false)
-        .eq("visibility", "public").not("published_at", "is", null)
-        .not("slug", "is", null).neq("slug", "")
-        .in("user_id", owners);
-      if (search) request = request.or(search);
-      if (topicKeys.length) request = request.in("playlist_topics.topics.key", topicKeys)
-        .eq("playlist_topics.topics.is_active", true);
-      if (cursor) request = request.or(
-        buildPlaylistListingNewestCursorFilter(cursor).replaceAll("listed_at", "published_at"),
-      );
-      const { data, error } = await request.order("published_at", { ascending: false })
-        .order("id", { ascending: false }).limit(13);
-      if (error) throw error;
-      candidates.push(...((data ?? []) as unknown as AuthorPlaylistRow[]));
+      for (let offset = 0; ; offset += 1000) {
+        let request = supabase.from("playlists")
+          .select(`${PLAYLIST_CATALOG_LISTING_SELECT}, user_id, owner_type`)
+          .eq("owner_type", "user").eq("is_editorial", false)
+          .eq("visibility", "public").not("published_at", "is", null)
+          .not("slug", "is", null).neq("slug", "")
+          .in("user_id", owners);
+        if (search) request = request.or(search);
+        const { data, error } = await request.order("published_at", { ascending: false })
+          .order("id", { ascending: false }).range(offset, offset + 999);
+        if (error) throw error;
+        candidates.push(...((data ?? []) as unknown as AuthorPlaylistRow[]));
+        if ((data?.length ?? 0) < 1000) break;
+      }
     }
-    candidates.sort((a, b) => Date.parse(b.published_at!) - Date.parse(a.published_at!) || b.id.localeCompare(a.id));
-    const rows = candidates.filter((row) => isAuthorPlaylist(row, memberships)).slice(0, 12);
+    let eligible = candidates.filter((row) => isAuthorPlaylist(row, memberships));
+    eligible.sort((a, b) => Date.parse(b.published_at!) - Date.parse(a.published_at!) || b.id.localeCompare(a.id));
+    const seen = new Set<string>();
+    eligible = eligible.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)));
+
+    const eligibleIds = eligible.map((row) => row.id);
+    const topicsById = new Map<string, string[]>();
+    for (const ids of chunkIds(eligibleIds)) {
+      const part = await listPlaylistTopicKeysByPlaylistIds(service, ids);
+      for (const [playlistId, keys] of part) topicsById.set(playlistId, keys);
+    }
+    if (topicKeys.length) {
+      eligible = eligible.filter((row) =>
+        (topicsById.get(row.id) ?? []).some((key) => topicKeys.includes(key)),
+      );
+    }
+
+    const accessByAll = await loadPlaylistListingAccessByIds(
+      supabase,
+      eligible.map((row) => row.id),
+    );
+    if (query.access !== "all") {
+      eligible = eligible.filter((row) =>
+        matchesPlaylistListingAccessFilter(
+          { access: accessByAll.get(row.id) ?? "mixed" },
+          query.access,
+        ),
+      );
+    }
+
+    if (cursor) {
+      eligible = eligible.filter((row) => {
+        const ms = Date.parse(row.published_at ?? "");
+        if (!Number.isFinite(ms)) return false;
+        return ms < cursor.listedAtMs || (ms === cursor.listedAtMs && row.id < cursor.id);
+      });
+    }
+
+    const rows = eligible.slice(0, 12);
     if (!rows.length) return empty;
     const last = rows[rows.length - 1];
-    const nextCursor = candidates.length > 12
+    const nextCursor = eligible.length > 12
       ? encodePlaylistListingCursor(Date.parse(last.published_at!), last.id) : null;
     const pageIds = rows.map((row) => row.id);
     const pageOwners = new Set(rows.map((row) => row.user_id));
@@ -160,10 +198,9 @@ export async function listAuthorPlaylists(
         }
       }
     }
-    const [covers, access, topics] = await Promise.all([
-      signPlaylistListingCovers(rows), loadPlaylistListingAccessByIds(supabase, pageIds),
-      listPlaylistTopicKeysByPlaylistIds(supabase, pageIds),
-    ]);
+    const covers = await signPlaylistListingCovers(rows);
+    const access = accessByAll;
+    const topics = topicsById;
     const items = rows.flatMap((row) => {
       const creator = resolveAuthorPlaylistCreator(
         pageMemberships.filter((member) => member.user_id === row.user_id).map((member) => member.author_id),

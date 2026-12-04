@@ -30,6 +30,10 @@ assert.equal(apiUrl.searchParams.get("topic"), "rest");
 assert.equal(apiUrl.searchParams.get("cursor"), "cursor");
 
 // Exercise selection, hydration and public DTO with a query-recording fake.
+// playlist_topics rows as returned to the service client (RLS bypassed).
+const topicRows: Array<{ playlist_id: string; topics: { key: string; sort_order: number; is_active: boolean } }> = [];
+// playlist_items rows for access hydration: playlist_id -> is_free flags.
+const itemRows: Array<{ playlist_id: string; practices: { is_free: boolean; business_only: boolean } }> = [];
 function client(failMemberships = false, playlists = [row]) {
   const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
   return {
@@ -57,6 +61,8 @@ function client(failMemberships = false, playlists = [row]) {
             }));
             return Promise.resolve(resolve({ data, error: null }));
           }
+          if (table === "playlist_items" && selected.includes("is_free")) return Promise.resolve(resolve({ data: itemRows.filter((t) => filters.every(([k, v]) => k !== "playlist_id" || (Array.isArray(v) && v.includes(t.playlist_id)))), error: null }));
+          if (table === "playlist_topics") return Promise.resolve(resolve({ data: topicRows.filter((t) => filters.every(([k, v]) => k !== "playlist_id" || (Array.isArray(v) && v.includes(t.playlist_id)))), error: null }));
           if (table === "authors") return Promise.resolve(resolve({ data: authors, error: null }));
           if (table === "practices") return Promise.resolve(resolve({ data: [], count: 10, error: null }));
           if (table === "playlist_items" && selected.includes("author_id")) return Promise.resolve(resolve({ data: [{ playlist_id: row.id, practices: { author_id: "a" } }], error: null }));
@@ -68,6 +74,7 @@ function client(failMemberships = false, playlists = [row]) {
     },
   };
 }
+topicRows.push({ playlist_id: row.id, topics: { key: "rest", sort_order: 0, is_active: true } });
 const db = client(false, [row, { ...row, user_id: "listener" }, { ...row, visibility: "private" }, { ...row, owner_type: "platform", is_editorial: true }]);
 const query = parsePlaylistListingQuery({ q: "Практики", topic: "rest" });
 const result = await listAuthorPlaylists(db as never, query, { serviceClient: db as never, userId: "viewer" });
@@ -78,19 +85,36 @@ assert.equal(result.items[0].href, "/p/practices");
 assert.equal(playlistListingItemHasForbiddenField(result.items[0]), false);
 assert.ok(db.calls.some((call) => call.table === "author_members" && call.method === "select" && call.args[0] === "user_id, author_id"));
 assert.ok(db.calls.some((call) => call.table === "playlists" && call.method === "or" && String(call.args[0]).includes("description.ilike")));
-assert.ok(db.calls.some((call) => call.method === "eq" && call.args[0] === "playlist_topics.topics.is_active"));
+assert.ok(db.calls.some((call) => call.table === "playlist_topics" && call.method === "select"), "topics are read for author playlists");
+assert.ok(!db.calls.some((call) => call.table === "playlists" && call.method === "select" && String(call.args[0]).includes("playlist_topics!inner")), "no RLS-limited topic embed on playlists");
 assert.ok(!db.calls.some((call) => call.table === "playlists" && call.method === "not" && call.args[0] === "listed_at"));
 assert.deepEqual(db.calls.filter((call) => call.table === "playlists" && call.method === "order").map((call) => call.args[0]), ["published_at", "id"]);
 const many = client(false, Array.from({ length: 13 }, (_, index) => ({
   ...row, id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
 })));
-const firstPage = await listAuthorPlaylists(many as never, query, { serviceClient: many as never, userId: null });
+const noTopicQuery = { ...query, topic: null };
+const firstPage = await listAuthorPlaylists(many as never, noTopicQuery, { serviceClient: many as never, userId: null });
 assert.equal(firstPage.items.length, 12);
 assert.ok(firstPage.nextCursor);
 assert.equal(firstPage.items[0].id, "00000000-0000-4000-8000-000000000013", "equal publication dates use descending ID");
-await listAuthorPlaylists(many as never, { ...query, cursor: firstPage.nextCursor }, { serviceClient: many as never, userId: null });
-assert.ok(many.calls.some((call) => call.table === "playlists" && call.method === "or" && String(call.args[0]).includes("published_at.lt.")));
-assert.ok(many.calls.some((call) => call.table === "playlists" && call.method === "limit" && call.args[0] === 13));
+const secondPage = await listAuthorPlaylists(many as never, { ...noTopicQuery, cursor: firstPage.nextCursor }, { serviceClient: many as never, userId: null });
+assert.equal(secondPage.items.length, 1, "second page continues after the keyset cursor");
+assert.equal(secondPage.items[0].id, "00000000-0000-4000-8000-000000000001");
+assert.equal(secondPage.nextCursor, null);
+// Topic filter: only the author playlist assigned to the topic is returned.
+const topicOnly = await listAuthorPlaylists(many as never, query, { serviceClient: many as never, userId: null });
+assert.equal(topicOnly.items.length, 1);
+assert.equal(topicOnly.items[0].id, row.id);
+assert.deepEqual(topicOnly.items[0].topics, ["rest"], "topic keys are hydrated for unlisted author playlists");
+// Access filter on the author endpoint.
+const paidId = "00000000-0000-4000-8000-000000000002";
+itemRows.push({ playlist_id: paidId, practices: { is_free: false, business_only: false } });
+const paidOnly = await listAuthorPlaylists(many as never, { ...noTopicQuery, access: "paid" }, { serviceClient: many as never, userId: null });
+assert.deepEqual(paidOnly.items.map((item) => item.id), [paidId], "access=paid keeps only paid author playlists");
+const freeOnly = await listAuthorPlaylists(many as never, { ...noTopicQuery, access: "free" }, { serviceClient: many as never, userId: null });
+assert.equal(freeOnly.items.length, 12);
+assert.ok(freeOnly.items.every((item) => item.id !== paidId));
+itemRows.length = 0;
 const failed = client(true);
 const previousError = console.error;
 const logs: unknown[][] = [];
