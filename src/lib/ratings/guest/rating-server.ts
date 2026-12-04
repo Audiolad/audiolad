@@ -37,6 +37,7 @@ import {
 import { resolveDisplayedRatingAggregates } from "@/lib/ratings/guest/aggregate";
 import { isGuestRatingRowClaimed } from "@/lib/ratings/guest/claim";
 import { EMPTY_RATING_AGGREGATE, type PracticeRatingAggregate } from "@/lib/ratings/types";
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
 type GuestRatingRow = {
@@ -384,7 +385,7 @@ export async function handleGuestPracticeRatingPut(input: {
         p_guest_id: session.guestId,
       });
       if (failureError) {
-        console.error("guest_captcha_failure_record_error", failureError.message);
+        logListenStorageFailure("guest_captcha_failure_record", failureError);
       }
     }
     return NextResponse.json(
@@ -427,7 +428,7 @@ export async function handleGuestPracticeRatingPut(input: {
     if (error.message?.includes("guest_rating_claimed")) {
       return NextResponse.json({ error: "guest_rating_claimed" }, { status: 409 });
     }
-    console.error("guest_rating_put_error", error.message);
+    logListenStorageFailure("guest_rating_put", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 
@@ -446,7 +447,7 @@ export async function handleGuestPracticeRatingPut(input: {
       p_guest_id: session.guestId,
     });
     if (resetError) {
-      console.error("guest_captcha_failure_reset_error", resetError.message);
+      logListenStorageFailure("guest_captcha_failure_reset", resetError);
     }
   }
 

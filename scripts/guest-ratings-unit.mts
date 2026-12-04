@@ -813,6 +813,11 @@ function testSourceContracts() {
   assert.doesNotMatch(ratingServer, /captcha_failures \+ 1/);
   assert.match(ratingServer, /record_guest_captcha_failure/);
   assert.match(ratingServer, /reset_guest_captcha_failures/);
+  assert.doesNotMatch(ratingServer, /console\.error\(/);
+  assert.doesNotMatch(ratingServer, /logListenStorageFailure\([^\n]+\.(?:message|details|hint)/);
+  assert.match(ratingServer, /logListenStorageFailure\("guest_captcha_failure_record"/);
+  assert.match(ratingServer, /logListenStorageFailure\("guest_rating_put"/);
+  assert.match(ratingServer, /logListenStorageFailure\("guest_captcha_failure_reset"/);
 }
 
 async function testClaimServerTouchesNoDbWhenOff() {
