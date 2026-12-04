@@ -16,6 +16,7 @@ import {
 import {
   decodePlaylistListingCursor,
   encodePlaylistListingCursor,
+  type PlaylistListingAccess,
   type PlaylistListingQuery,
   type PlaylistListingResult,
 } from "@/lib/playlists/listing-contract";
@@ -129,10 +130,13 @@ export async function listAuthorPlaylists(
       );
     }
 
-    const accessByAll = await loadPlaylistListingAccessByIds(
-      supabase,
-      eligible.map((row) => row.id),
-    );
+    // playlist_items responses are capped at 1000 rows and a playlist holds up
+    // to 100 items, so hydrate access in small batches to avoid truncation.
+    const accessByAll = new Map<string, PlaylistListingAccess>();
+    for (const ids of chunkIds(eligible.map((row) => row.id), 8)) {
+      const part = await loadPlaylistListingAccessByIds(supabase, ids);
+      for (const [playlistId, access] of part) accessByAll.set(playlistId, access);
+    }
     if (query.access !== "all") {
       eligible = eligible.filter((row) =>
         matchesPlaylistListingAccessFilter(

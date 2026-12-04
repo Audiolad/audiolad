@@ -61,7 +61,7 @@ function client(failMemberships = false, playlists = [row]) {
             }));
             return Promise.resolve(resolve({ data, error: null }));
           }
-          if (table === "playlist_items" && selected.includes("is_free")) return Promise.resolve(resolve({ data: itemRows.filter((t) => filters.every(([k, v]) => k !== "playlist_id" || (Array.isArray(v) && v.includes(t.playlist_id)))), error: null }));
+          if (table === "playlist_items" && selected.includes("is_free")) return Promise.resolve(resolve({ data: itemRows.filter((t) => filters.every(([k, v]) => k !== "playlist_id" || (Array.isArray(v) && v.includes(t.playlist_id)))).slice(0, 1000), error: null }));
           if (table === "playlist_topics") return Promise.resolve(resolve({ data: topicRows.filter((t) => filters.every(([k, v]) => k !== "playlist_id" || (Array.isArray(v) && v.includes(t.playlist_id)))), error: null }));
           if (table === "authors") return Promise.resolve(resolve({ data: authors, error: null }));
           if (table === "practices") return Promise.resolve(resolve({ data: [], count: 10, error: null }));
@@ -114,6 +114,20 @@ assert.deepEqual(paidOnly.items.map((item) => item.id), [paidId], "access=paid k
 const freeOnly = await listAuthorPlaylists(many as never, { ...noTopicQuery, access: "free" }, { serviceClient: many as never, userId: null });
 assert.equal(freeOnly.items.length, 12);
 assert.ok(freeOnly.items.every((item) => item.id !== paidId));
+itemRows.length = 0;
+// PostgREST caps one response at 1000 rows: 11 paid playlists x 100 tracks.
+const capped = client(false, Array.from({ length: 11 }, (_, index) => ({
+  ...row, id: `00000000-0000-4000-8000-${String(index + 101).padStart(12, "0")}`,
+})));
+for (let index = 0; index < 11; index += 1) {
+  for (let track = 0; track < 100; track += 1) {
+    itemRows.push({ playlist_id: `00000000-0000-4000-8000-${String(index + 101).padStart(12, "0")}`, practices: { is_free: false, business_only: false } });
+  }
+}
+const cappedPaid = await listAuthorPlaylists(capped as never, { ...noTopicQuery, access: "paid" }, { serviceClient: capped as never, userId: null });
+assert.equal(cappedPaid.items.length, 11, "access=paid keeps all paid author playlists despite the 1000-row cap");
+const cappedFree = await listAuthorPlaylists(capped as never, { ...noTopicQuery, access: "free" }, { serviceClient: capped as never, userId: null });
+assert.equal(cappedFree.items.length, 0, "paid author playlists never leak into access=free");
 itemRows.length = 0;
 const failed = client(true);
 const previousError = console.error;
