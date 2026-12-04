@@ -1,3 +1,4 @@
+import { listAuthorPlaylists } from "@/lib/playlists/author-listing";
 import { NextResponse } from "next/server";
 
 import {
@@ -25,7 +26,9 @@ export async function GET(request: Request) {
 
   try {
     const supabase = await createClient();
-    const result = await listListedPlaylists(supabase, query);
+    const result = searchParams.get("section") === "authors"
+      ? await listAuthorPlaylists(supabase, query)
+      : await listListedPlaylists(supabase, query);
 
     return NextResponse.json(result, { headers: NO_STORE_HEADERS });
   } catch (error) {

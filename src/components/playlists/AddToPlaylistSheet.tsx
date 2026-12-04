@@ -548,6 +548,11 @@ export default function AddToPlaylistSheet({
                               Только подарочные общедоступные материалы
                             </span>
                           ) : null}
+                          {!item.contains && item.reason === "entitlement_required" ? (
+                            <span className="mt-1 block text-xs text-[#b34f63]">
+                              Сначала получите доступ к материалу
+                            </span>
+                          ) : null}
                           {full ? (
                             <span className="mt-1 block text-xs text-[#b34f63]">
                               Достигнут лимит 100 материалов

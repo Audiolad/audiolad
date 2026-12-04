@@ -24,7 +24,7 @@ export default async function PlaylistCatalogPage({
   searchParams,
 }: PlaylistCatalogPageProps) {
   const params = await searchParams;
-  const { query, listing, isAuthenticated } =
+  const { query, listing, authorListing, isAuthenticated } =
     await loadPlaylistCatalogPage(params);
   const isSearchActive = query.q.length > 0;
   const activeTopicKey = resolvePlaylistCatalogActiveTopicKey(query.topic);
@@ -62,6 +62,22 @@ export default async function PlaylistCatalogPage({
       </nav>
 
       <div className="listener-playlists-catalog-content">
+        {authorListing.items.length > 0 ? (
+          <section aria-labelledby="author-playlists-heading" className="mt-6">
+            <h2 id="author-playlists-heading" className="text-xl font-semibold">Плейлисты авторов</h2>
+            <PlaylistGrid
+              key={`authors:${query.q}:${activeTopicKey ?? ""}`}
+              items={authorListing.items}
+              nextCursor={authorListing.nextCursor}
+              query={{ ...query, sort: "newest", limit: 12 }}
+              source="authors"
+              ariaLabel="Плейлисты авторов"
+              isAuthenticated={isAuthenticated}
+              signInReturnPath={PLAYLIST_CATALOG_SIGN_IN_RETURN_PATH}
+            />
+          </section>
+        ) : null}
+        <h2 className="mt-6 text-xl font-semibold">Плейлисты АудиоЛада</h2>
         {listing.items.length === 0 ? (
           <section className="mt-8">
             <p className="text-[15px] font-medium text-[#5f3f9d]">
