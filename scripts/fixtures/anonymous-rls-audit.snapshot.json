@@ -6809,6 +6809,26 @@
       "file": "supabase/migrations/20271126140000_catalog_qualified_listen_40s_threshold.sql",
       "kind": "execute",
       "statement": "GRANT EXECUTE ON FUNCTION public.catalog_practice_qualified_listen_counts(uuid[]) TO service_role;"
+    },
+    {
+      "file": "supabase/migrations/20271204120000_author_page_playlists.sql",
+      "kind": "policy",
+      "statement": "CREATE POLICY \"Public author page playlists\" ON public.author_page_playlists FOR SELECT TO anon, authenticated USING ( EXISTS (SELECT 1 FROM public.playlists AS p WHERE p.id = playlist_id AND p.visibility = 'public' AND p.published_at IS NOT NULL AND p.slug IS NOT NULL) );"
+    },
+    {
+      "file": "supabase/migrations/20271204120000_author_page_playlists.sql",
+      "kind": "policy",
+      "statement": "CREATE POLICY \"Owner author page playlist choices\" ON public.author_page_playlists FOR SELECT TO authenticated USING ( EXISTS (SELECT 1 FROM public.playlists AS p WHERE p.id = playlist_id AND p.user_id = auth.uid() AND p.owner_type = 'user') AND EXISTS (SELECT 1 FROM public.author_members AS m WHERE m.author_id = author_page_playlists.author_id AND m.user_id = auth.uid()) );"
+    },
+    {
+      "file": "supabase/migrations/20271204120000_author_page_playlists.sql",
+      "kind": "table",
+      "statement": "GRANT SELECT ON public.author_page_playlists TO anon, authenticated;"
+    },
+    {
+      "file": "supabase/migrations/20271204120000_author_page_playlists.sql",
+      "kind": "execute",
+      "statement": "GRANT EXECUTE ON FUNCTION public.set_playlist_author_page_visibility(uuid, uuid, boolean) TO authenticated;"
     }
   ]
 }

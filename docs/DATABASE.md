@@ -1,3 +1,32 @@
+## Плейлисты на странице автора (t1730u–t1732u, ожидает применения)
+
+Миграция `20271204120000_author_page_playlists.sql` подготовлена, к общей базе
+не применялась. Новая таблица `author_page_playlists` хранит явный выбор пары
+`(author_id, playlist_id)` (составной PK), необязательную `position` и
+`created_at`. Оба внешних ключа имеют `ON DELETE CASCADE`. Переноса данных нет:
+по умолчанию ни один плейлист не выбран.
+
+RLS разрешает публичное чтение только связей с плейлистами `visibility='public'`,
+`published_at IS NOT NULL`, `slug IS NOT NULL`. Владелец пользовательского
+плейлиста, состоящий в соответствующем `author_members`, дополнительно читает
+собственный сохранённый выбор для приватных плейлистов. Прямые INSERT/UPDATE/DELETE
+для anon/authenticated запрещены. Единственный пользовательский путь записи:
+`set_playlist_author_page_visibility(uuid, uuid, boolean)` – SECURITY DEFINER с
+пустым search_path, доступный только authenticated. RPC проверяет владельца
+(`user_id=auth.uid()`, `owner_type='user'`) и членство в выбранном авторе;
+блокировки строк сериализуют запись с изменением владельца и удалением членства.
+
+GET/PATCH `/api/playlists/[id]/author-pages` повторяет проверки прав на сервере.
+Профили выбираются независимо. Приватность не удаляет выбор; загрузка страницы
+автора повторно фильтрует public/published/slug и для самого владельца. Сортировка:
+`position ASC NULLS LAST`, затем `created_at DESC`, затем `playlist_id ASC`.
+Пустой раздел скрыт; карточки используют существующий PlaylistCard и `/p/<slug>`.
+
+Проверки: `npm run test:author-page-playlists` и
+`npm run test:author-page-playlists:sql` (новый временный локальный кластер
+PostgreSQL 17, только локальный Unix-сокет, без сетевых и общих баз).
+SQL smoke: `supabase/tests/author_page_playlists_smoke.sql`; фикстуры откатываются.
+
 ## Closed Business albums (39a7ef48, pending owner apply)
 
 Migration `20270310120000_business_only_practices.sql` adds

@@ -7,6 +7,7 @@ import AuthorAboutSection from "@/components/authors/AuthorAboutSection";
 import AuthorContactsSection from "@/components/authors/AuthorContactsSection";
 import AuthorFeaturedSection, {
   AuthorProductsSection,
+  AuthorPlaylistsSection,
 } from "@/components/authors/AuthorPublicSections";
 import AuthorPublicHeader from "@/components/authors/AuthorPublicHeader";
 import AuthorAppreciationPrototype from "@/components/author-appreciation/AuthorAppreciationPrototype";
@@ -19,6 +20,7 @@ import {
   isAuthorAppreciationRolloutEnabled,
 } from "@/lib/author-appreciation/config";
 import JsonLd from "@/components/seo/JsonLd";
+import { loadAuthorPagePlaylists } from "@/lib/playlists/author-page";
 import { loadAuthorPublicPageData } from "@/lib/authors/public-page";
 import { releaseDueScheduledPublications } from "@/lib/products/release-due-scheduled-publications";
 import {
@@ -132,6 +134,7 @@ export default async function AuthorPublicPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  const playlists = await loadAuthorPagePlaylists(supabase, data.id, data.name, user?.id ?? null);
   const rollout = getAuthorAppreciationRolloutConfig();
   const currentTermsAccepted = await hasAcceptedCurrentAppreciationTerms(data.id);
   const showAuthorAppreciationPrototype =
@@ -195,6 +198,8 @@ export default async function AuthorPublicPage({
         <AuthorFeaturedSection products={data.featuredProducts} />
 
         <AuthorProductsSection products={data.allProducts} />
+
+        <AuthorPlaylistsSection playlists={playlists} isAuthenticated={Boolean(user)} authorPath={authorPath} />
 
         <AuthorAboutSection
           name={data.name}

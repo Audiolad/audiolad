@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import PlaylistAuthorPageSettings from "@/components/playlists/PlaylistAuthorPageSettings";
 import PlaylistCover from "@/components/playlists/PlaylistCover";
 import PlaylistLibraryNav from "@/components/playlists/PlaylistLibraryNav";
 import {
@@ -615,6 +616,9 @@ export default function PlaylistsClient({
                               >
                                 Скопировать ссылку
                               </button>
+                            ) : null}
+                            {!playlist.is_editorial ? (
+                              <PlaylistAuthorPageSettings playlistId={playlist.id} visibility={playlist.visibility} inMenu />
                             ) : null}
                             <button
                               type="button"
