@@ -56,6 +56,18 @@ jobs:
         working-directory: ${{ env.PR_WORKSPACE }}
         run: npm ci
 
+      - name: Validate rating and listening regressions
+        working-directory: ${{ env.PR_WORKSPACE }}
+        env:
+          AUDIOLAD_SKIP_ISOLATED_SQL: "1"
+        run: |
+          npm run test:practice-listen-stats
+          npm run test:practice-ratings
+          NODE_OPTIONS='--require ./scripts/cjs-stub-server-only.cjs' npx tsx scripts/max-rating-route-unit.mjs
+          NODE_OPTIONS='--require ./scripts/cjs-stub-server-only.cjs' npx tsx scripts/max-listen-stats-route-unit.mjs
+          npx tsx scripts/max-listen-client-unit.mjs
+          npm run test:guest-ratings
+
       - name: Validate PR repository
         working-directory: ${{ env.PR_WORKSPACE }}
         env:

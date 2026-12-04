@@ -33,6 +33,7 @@ import {
 } from "../src/lib/ratings/client";
 import {
   applyOptimisticPracticeRating,
+  messageForPracticeRatingError,
   resolvePracticeRatingStarClick,
   runAuthenticatedPracticeRatingClick,
   type PracticeRatingUiState,
@@ -934,5 +935,37 @@ function testRatingsUiVisibilityUnifiedPublicAudioRule() {
 
 testRatingsUiVisibilityPolicy();
 testRatingsUiVisibilityUnifiedPublicAudioRule();
+
+
+// Known business/auth refusals must survive the star-click rollback as clear copy.
+for (const [code, fragment] of [
+  ["rating_not_eligible", "40 секунд"],
+  ["unlinked", "Свяжите MAX"],
+  ["unauthorized", "Войдите"],
+  ["empty_init_data", "Войдите"],
+  ["expired", "Сессия MAX"],
+  ["invalid_hash", "Сессия MAX"],
+  ["forbidden_origin", "через мини-приложение MAX"],
+  ["forbidden_host", "через мини-приложение MAX"],
+  ["forbidden", "нет доступа"],
+  ["rate_limited", "Подождите минуту"],
+  ["not_found", "Обновите страницу"],
+  ["invalid_stars", "от 1 до 5"],
+]) {
+  const state = await runAuthenticatedPracticeRatingClick({
+    apiPath: "/unused", currentStars: 2, ratingEligible: false,
+    currentAggregate: { totalStars: 7, ratingCount: 2 }, nextStars: 5,
+    put: async () => { throw { error: code }; },
+  });
+  assert.ok(state.message?.includes(fragment), code);
+  assert.equal(state.stars, 2);
+  assert.equal(state.pendingStars, null);
+  assert.deepEqual(state.aggregate, { totalStars: 7, ratingCount: 2 });
+  assert.ok(!state.message?.includes("—"));
+}
+assert.equal(messageForPracticeRatingError("storage_unavailable"),
+  "Не удалось сохранить оценку. Попробуйте ещё раз.");
+assert.equal(messageForPracticeRatingError(undefined),
+  "Не удалось сохранить оценку. Попробуйте ещё раз.");
 
 console.log("practice-ratings-unit: ok");

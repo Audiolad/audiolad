@@ -1,5 +1,7 @@
 import "server-only";
 
+import { observeListenApi } from "@/lib/listen/api-diagnostics";
+
 import { readMaxAuthenticatedPost } from "@/lib/max/authenticated-post";
 import { writeMaxPracticeListenStats } from "@/lib/max/listen-stats";
 
@@ -14,7 +16,7 @@ function fail(reason: string, status: number) {
   );
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const authenticated = await readMaxAuthenticatedPost(request, [
     "authorSlug",
     "productSlug",
@@ -40,4 +42,7 @@ export async function POST(request: Request) {
     { ok: true, ...result.body },
     { status: result.status, headers: { "Cache-Control": "no-store" } },
   );
+}
+export async function POST(request: Request) {
+  return observeListenApi("/api/max/listen-stats", "POST", () => handlePost(request));
 }

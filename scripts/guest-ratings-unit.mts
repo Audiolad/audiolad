@@ -24,6 +24,7 @@ import {
 } from "../src/lib/ratings/guest/claim";
 import { claimGuestRatingsForUser } from "../src/lib/ratings/guest/claim-server";
 import {
+  guestRatingMessageForError,
   GUEST_RATING_ADMIN_NO_IP_SANCTION,
   formatGuestSessionAdminLabel,
   formatGuestRatingNotEligibleCopy,
@@ -880,6 +881,13 @@ async function testClaimServerTouchesNoDbWhenOff() {
 }
 
 function testNotEligibleCopy() {
+  assert.match(guestRatingMessageForError("unauthorized"), /Войдите/);
+  assert.match(guestRatingMessageForError("rate_limited"), /Подождите минуту/);
+  assert.match(guestRatingMessageForError("guest_rating_claimed"), /уже связан с аккаунтом/);
+  assert.match(guestRatingMessageForError("captcha_required"), /Пройдите проверку/);
+  assert.match(guestRatingMessageForError("guest_session_required"), /Разрешите cookie/);
+  assert.equal(guestRatingMessageForError("storage_unavailable"),
+    "Не удалось сохранить оценку. Попробуйте ещё раз.");
   assert.equal(
     GUEST_RATING_NOT_ELIGIBLE_COPY,
     "Послушайте минимум 40 секунд, чтобы оставить свой отклик.",

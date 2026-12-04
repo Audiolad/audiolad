@@ -1,3 +1,4 @@
+import { observeListenApi } from "@/lib/listen/api-diagnostics";
 import { handleListenStatsGet, handleListenStatsPut } from "@/lib/listen/listen-stats-route";
 
 type RouteContext = {
@@ -5,21 +6,15 @@ type RouteContext = {
 };
 
 export async function GET(request: Request, context: RouteContext) {
-  try {
+  return observeListenApi("/api/listen/product/[author]/[product]/listen-stats", "GET", async () => {
     const { slug: authorSlug, productSlug } = await context.params;
-    return await handleListenStatsGet(request, authorSlug, productSlug);
-  } catch (error) {
-    console.error("listen_stats_get_error", error);
-    return Response.json({ error: "internal_error" }, { status: 500 });
-  }
+    return handleListenStatsGet(request, authorSlug, productSlug);
+  });
 }
 
 export async function PUT(request: Request, context: RouteContext) {
-  try {
+  return observeListenApi("/api/listen/product/[author]/[product]/listen-stats", "PUT", async () => {
     const { slug: authorSlug, productSlug } = await context.params;
-    return await handleListenStatsPut(request, authorSlug, productSlug);
-  } catch (error) {
-    console.error("listen_stats_put_error", error);
-    return Response.json({ error: "internal_error" }, { status: 500 });
-  }
+    return handleListenStatsPut(request, authorSlug, productSlug);
+  });
 }

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
+
 import { getPracticeRatingAggregate } from "@/lib/ratings/read";
 import type { PracticeRatingPutState } from "@/lib/ratings/types";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -34,6 +36,7 @@ export async function applyOwnPracticeRating(input: {
   });
 
   if (error) {
+    logListenStorageFailure("rating_put", error);
     throw new Error("rating_put_failed");
   }
 
