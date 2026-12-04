@@ -1,3 +1,4 @@
+import { listAuthorPlaylists } from "@/lib/playlists/author-listing";
 import {
   listListedPlaylists,
   parsePlaylistListingQuery,
@@ -20,20 +21,23 @@ export async function loadPlaylistCatalogPage(
 ): Promise<{
   query: PlaylistListingQuery;
   listing: PlaylistListingResult;
+  authorListing: PlaylistListingResult;
   topics: PlaylistCatalogTopicOption[];
   isAuthenticated: boolean;
 }> {
   const query = parsePlaylistListingQuery(params);
   const supabase = await createClient();
-  const [listing, userResult, topicRows] = await Promise.all([
+  const [listing, userResult, topicRows, authorListing] = await Promise.all([
     listListedPlaylists(supabase, query),
     supabase.auth.getUser(),
     listActiveTopics(supabase).catch(() => []),
+    listAuthorPlaylists(supabase, { ...query, cursor: null }),
   ]);
 
   return {
     query,
     listing,
+    authorListing,
     topics: topicRows.map((topic) => ({
       key: topic.key,
       title: topic.title,

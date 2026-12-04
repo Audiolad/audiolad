@@ -377,3 +377,10 @@ export function playlistListingItemHasForbiddenField(
 ): boolean {
   return PLAYLIST_LISTING_FORBIDDEN_FIELDS.some((field) => field in item);
 }
+
+/** Author section always uses newest publication order and a 12-item page. */
+export function buildAuthorPlaylistListingApiUrl(query: Partial<PlaylistListingQuery>): string {
+  const url = new URL(buildPlaylistListingApiUrl({ ...query, sort: "newest", limit: 12 }), "http://localhost");
+  url.searchParams.set("section", "authors");
+  return `${url.pathname}${url.search}`;
+}

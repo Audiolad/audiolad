@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { ResponsiveCoverImage } from "@/components/images/ResponsiveImage";
+import ProductAddToPlaylistButton from "@/components/playlists/ProductAddToPlaylistButton";
 import CatalogProductHeartButton from "@/components/products/CatalogProductHeartButton";
 import type { CatalogListingItem } from "@/lib/catalog/listing-contract";
 import {
@@ -209,6 +210,14 @@ export default function PracticeHeroGallery({
             isAuthenticated={isAuthenticated}
             signInReturnPath={signInReturnPath}
             className="relative"
+          />
+        ) : null}
+        {heartProduct ? (
+          <ProductAddToPlaylistButton
+            practiceId={heartProduct.id}
+            practiceTitle={shareTitle}
+            isAuthenticated={isAuthenticated}
+            signInReturnPath={signInReturnPath}
           />
         ) : null}
         {share}

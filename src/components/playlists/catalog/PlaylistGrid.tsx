@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import PlaylistCard from "@/components/playlists/catalog/PlaylistCard";
 import {
   buildPlaylistListingApiUrl,
+  buildAuthorPlaylistListingApiUrl,
   type PlaylistListingItem,
   type PlaylistListingQuery,
 } from "@/lib/playlists/listing-contract";
@@ -22,6 +23,7 @@ type PlaylistGridProps = {
   signInReturnPath: string;
   buildApiUrl?: PlaylistGridApiUrlBuilder;
   ariaLabel?: string;
+  source?: "authors";
   removeUnsaved?: boolean;
   emptyContent?: ReactNode;
 };
@@ -37,7 +39,8 @@ export default function PlaylistGrid({
   query,
   isAuthenticated,
   signInReturnPath,
-  buildApiUrl = buildPlaylistListingApiUrl,
+  source,
+  buildApiUrl = source === "authors" ? buildAuthorPlaylistListingApiUrl : buildPlaylistListingApiUrl,
   ariaLabel = "Каталог плейлистов",
   removeUnsaved = false,
   emptyContent = null,
@@ -123,7 +126,7 @@ export default function PlaylistGrid({
 
   return (
     <section
-      className={`mt-5 min-w-0 pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] ${platformBottomContentPaddingClass}`}
+      className={`mt-5 min-w-0 pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] ${source === "authors" ? "" : platformBottomContentPaddingClass}`}
       aria-label={ariaLabel}
     >
       <ul data-playlist-catalog-grid className="catalog-product-grid">

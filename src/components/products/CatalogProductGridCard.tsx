@@ -7,6 +7,7 @@ type CatalogProductGridCardProps = {
   isAuthenticated?: boolean;
   signInReturnPath?: string;
   playback?: CatalogCardPlayback;
+  showAddToPlaylist?: boolean;
   onHeartSavedChange?: (saved: boolean) => void;
 };
 
@@ -19,6 +20,7 @@ export default function CatalogProductGridCard({
   signInReturnPath = "/catalog",
   playback = "default",
   onHeartSavedChange,
+  showAddToPlaylist = false,
 }: CatalogProductGridCardProps) {
   return (
     <CatalogCardView
@@ -26,6 +28,7 @@ export default function CatalogProductGridCard({
       isAuthenticated={isAuthenticated}
       signInReturnPath={signInReturnPath}
       playback={playback}
+      showAddToPlaylist={showAddToPlaylist}
       onHeartSavedChange={onHeartSavedChange}
     />
   );

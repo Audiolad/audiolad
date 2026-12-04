@@ -1,3 +1,4 @@
+import ProductAddToPlaylistButton from "@/components/playlists/ProductAddToPlaylistButton";
 import CatalogCardPublicMetrics from "@/components/catalog/CatalogCardPublicMetrics";
 import CatalogProductHeartButton from "@/components/products/CatalogProductHeartButton";
 import CatalogProductPlayButton from "@/components/products/CatalogProductPlayButton";
@@ -23,6 +24,7 @@ export type CatalogCardLayoutProps = {
   signInReturnPath?: string;
   /** Default keeps /catalog play overlay. Library may pass "none". */
   playback?: CatalogCardPlayback;
+  showAddToPlaylist?: boolean;
   onHeartSavedChange?: (saved: boolean) => void;
 };
 
@@ -44,6 +46,7 @@ export default function CatalogCardShell({
   signInReturnPath = "/catalog",
   playback = "default",
   onHeartSavedChange,
+  showAddToPlaylist = false,
 }: CatalogCardLayoutProps) {
   const actionTarget = catalogCardToActionTarget(card);
   const paidOfferLabel =
@@ -69,6 +72,16 @@ export default function CatalogCardShell({
           signInReturnPath={signInReturnPath}
           onSavedChange={onHeartSavedChange}
         />
+
+        {showAddToPlaylist ? (
+          <ProductAddToPlaylistButton
+            practiceId={actionTarget.id}
+            practiceTitle={card.title}
+            isAuthenticated={isAuthenticated}
+            signInReturnPath={signInReturnPath}
+            className="absolute top-2 left-2 z-10"
+          />
+        ) : null}
 
         {playback !== "none" ? (
           <CatalogProductPlayButton product={actionTarget} />
