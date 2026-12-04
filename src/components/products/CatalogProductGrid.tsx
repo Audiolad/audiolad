@@ -453,6 +453,7 @@ export default function CatalogProductGrid({
                 <li className="min-w-0" data-catalog-grid-item>
                   <CatalogProductGridCard
                     product={product}
+                    showAddToPlaylist
                     isAuthenticated={isAuthenticated}
                     signInReturnPath={signInReturnPath}
                   />

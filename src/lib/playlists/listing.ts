@@ -104,6 +104,7 @@ export type PlaylistCatalogRow = {
   published_at: string | null;
   listed_at: string | null;
   is_editorial?: boolean | null;
+  owner_type?: string;
   items_count?: number | null;
   duration_seconds?: number | null;
   saves_count?: number | null;

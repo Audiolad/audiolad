@@ -208,7 +208,10 @@ function createSavedListingSupabase(rows: SavedJoinFixture[]) {
       calls.push(["playlist_saves.order", column, options]);
       return this;
     },
-    or(filter: string) {
+    or(filter: string, options?: { referencedTable: string }) {
+      if (options?.referencedTable === "playlists") {
+        requiredPresent.add("listed_or_user");
+      }
       orFilters.push(filter);
       calls.push(["playlist_saves.or", filter]);
       return this;
@@ -228,6 +231,10 @@ function createSavedListingSupabase(rows: SavedJoinFixture[]) {
 
       if (requiredPresent.has("playlists.listed_at")) {
         next = next.filter((row) => Boolean(row.playlists.listed_at));
+      }
+
+      if (requiredPresent.has("listed_or_user")) {
+        next = next.filter((row) => row.playlists.listed_at || row.playlists.owner_type === "user");
       }
 
       if (requiredPresent.has("playlists.slug")) {
@@ -291,6 +298,7 @@ function createSavedListingSupabase(rows: SavedJoinFixture[]) {
 
       if (table === "playlist_items") {
         return {
+          eq() { return this; },
           select() {
             return this;
           },
@@ -374,7 +382,7 @@ assert.deepEqual(
 );
 assert.ok(
   client.calls.some(
-    (call) => call[0] === "playlist_saves.not" && call[1] === "playlists.listed_at",
+    (call) => call[0] === "playlist_saves.or" && call[1] === "listed_at.not.is.null,owner_type.eq.user",
   ),
 );
 assert.deepEqual(
@@ -517,5 +525,18 @@ assert.match(card, /PlaylistPlayButton/);
 assert.doesNotMatch(savedPage, /new player|buildPlaylistQueue/);
 assert.doesNotMatch(myPractices, /listSavedPlaylists|\/api\/playlists\/saved/);
 assert.doesNotMatch(librarySaves, /playlist_saves|listSavedPlaylists/);
+
+
+const publicUserPlaylist = { ...listedPlaylist({ listed_at: null }), owner_type: "user", is_editorial: false };
+assert.equal(mapPlaylistSavedJoinRow({ created_at: createdAt, playlists: publicUserPlaylist })?.playlist.id, ID_A);
+assert.equal(mapPlaylistSavedJoinRow({ created_at: createdAt, playlists: { ...publicUserPlaylist, visibility: "private" } }), null);
+assert.equal(mapPlaylistSavedJoinRow({ created_at: createdAt, playlists: { ...publicUserPlaylist, published_at: null } }), null);
+const userSavedClient = createSavedListingSupabase([
+  { user_id: USER, created_at: createdAt, playlist_id: ID_A, playlists: publicUserPlaylist },
+  { user_id: USER, created_at: createdAt, playlist_id: ID_B, playlists: { ...publicUserPlaylist, id: ID_B, visibility: "private" } },
+]);
+const userSavedPage = await listSavedPlaylists(userSavedClient as never, { cursor: null, limit: 20 }, { userId: USER });
+assert.deepEqual(userSavedPage.items.map((item) => item.id), [ID_A]);
+assert.equal(userSavedPage.items[0].viewer.saved, true);
 
 console.log("playlist-saved-listing-unit: ok");

@@ -1,7 +1,7 @@
 /**
  * Saved public playlist library (Stage 5B).
  *
- * Source: playlist_saves joined to listed public playlists.
+ * Source: playlist_saves joined to listed public or published user playlists.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -33,7 +33,7 @@ export const PLAYLIST_SAVED_SIGN_IN_RETURN_PATH = PLAYLIST_SAVED_PAGE_PATH;
 export const PLAYLIST_SAVED_LISTING_SELECT = [
   "created_at",
   "playlist_id",
-  `playlists!inner(${PLAYLIST_CATALOG_LISTING_SELECT})`,
+  `playlists!inner(${PLAYLIST_CATALOG_LISTING_SELECT}, owner_type)`,
 ].join(", ");
 
 export type PlaylistSavedListingQuery = {
@@ -147,12 +147,19 @@ export function unwrapPlaylistSavedEmbed(
   return null;
 }
 
+export function isPlaylistVisibleInSaved(row: PlaylistCatalogRow): boolean {
+  return isPlaylistListedForCatalog(row) || (
+    row.owner_type === "user" && row.visibility === "public" &&
+    Boolean(row.published_at) && Boolean(row.slug?.trim())
+  );
+}
+
 export function mapPlaylistSavedJoinRow(
   row: PlaylistSavedJoinRow,
 ): { playlist: PlaylistCatalogRow; createdAt: string } | null {
   const playlist = unwrapPlaylistSavedEmbed(row.playlists);
 
-  if (!playlist || !isPlaylistListedForCatalog(playlist)) {
+  if (!playlist || !isPlaylistVisibleInSaved(playlist)) {
     return null;
   }
 
@@ -185,7 +192,7 @@ export async function listSavedPlaylists(
     .eq("user_id", options.userId)
     .eq("playlists.visibility", "public")
     .not("playlists.published_at", "is", null)
-    .not("playlists.listed_at", "is", null)
+    .or("listed_at.not.is.null,owner_type.eq.user", { referencedTable: "playlists" })
     .not("playlists.slug", "is", null)
     .order("created_at", { ascending: false })
     .order("playlist_id", { ascending: false });
@@ -234,9 +241,11 @@ export async function listSavedPlaylists(
     listPlaylistTopicKeysByPlaylistIds(supabase, pageIds),
   ]);
 
+  // The shared mapper uses listed_at as an internal date anchor. Saved pages
+  // paginate by save time, so publication time is sufficient for user rows.
   const items = catalogRows
     .map((row) =>
-      mapPlaylistCatalogRowToCandidate(row, {
+      mapPlaylistCatalogRowToCandidate({ ...row, listed_at: row.listed_at ?? row.published_at }, {
         coverUrl: row.cover_path
           ? (signedByPath.get(row.cover_path) ?? null)
           : null,
