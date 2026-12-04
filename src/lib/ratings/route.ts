@@ -1,5 +1,7 @@
 import "server-only";
 
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
+
 import { NextResponse } from "next/server";
 
 import { checkAnalyticsRateLimit } from "@/lib/analytics/sanitize";
@@ -71,7 +73,7 @@ export async function handlePracticeRatingGet(
         productKind: practice.product_kind,
       });
     } catch (error) {
-      console.error("guest_rating_get_error", error);
+      logListenStorageFailure("guest_rating_get_error", error);
       return NextResponse.json({ error: "internal_error" }, { status: 500 });
     }
   }
@@ -98,7 +100,7 @@ export async function handlePracticeRatingGet(
     });
     return NextResponse.json(ownState);
   } catch (error) {
-    console.error("practice_rating_get_error", error);
+    logListenStorageFailure("practice_rating_get_error", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }
@@ -140,7 +142,7 @@ export async function handlePracticeRatingPut(
         body: guestBody,
       });
     } catch (error) {
-      console.error("guest_rating_put_error", error);
+      logListenStorageFailure("guest_rating_put_error", error);
       return NextResponse.json({ error: "internal_error" }, { status: 500 });
     }
   }
@@ -183,7 +185,7 @@ export async function handlePracticeRatingPut(
       practice.id,
     );
   } catch (error) {
-    console.error("practice_rating_eligibility_error", error);
+    logListenStorageFailure("practice_rating_eligibility_error", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 
@@ -214,7 +216,7 @@ export async function handlePracticeRatingPut(
     });
     return NextResponse.json(result);
   } catch (error) {
-    console.error("practice_rating_put_error", error);
+    logListenStorageFailure("practice_rating_put_error", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }

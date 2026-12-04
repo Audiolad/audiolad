@@ -1,5 +1,7 @@
 import "server-only";
 
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
+
 import { NextResponse } from "next/server";
 
 import { isCoursePublication } from "@/lib/course-content/validators";
@@ -16,6 +18,16 @@ import { canEntitledUserAccessPracticeStatus } from "@/lib/products/access";
 import { getPracticeByAuthorAndSlug } from "@/lib/products/lookup";
 import { maybeHandleGuestListenPut } from "@/lib/ratings/guest/listen-server";
 import { createClientFromRequest } from "@/lib/supabase/request-client";
+
+type ListenStatsRouteDeps = {
+  loadContext?: typeof loadListenApiContext;
+  applyUsage?: typeof applyPlaybackUsageHeartbeat;
+  applyHeartbeat?: typeof applyOwnPracticeListenStatsHeartbeat;
+};
+let routeDeps: ListenStatsRouteDeps | null = null;
+export function setListenStatsRouteDepsForTests(deps: ListenStatsRouteDeps | null) {
+  routeDeps = deps;
+}
 
 const MAX_ANONYMOUS_ID_LENGTH = 128;
 const UUID_PATTERN =
@@ -154,7 +166,7 @@ export async function handleListenStatsGet(
     );
     return NextResponse.json(ownState);
   } catch (error) {
-    console.error("listen_stats_get_error", error);
+    logListenStorageFailure("listen_stats_get", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }
@@ -164,7 +176,7 @@ export async function handleListenStatsPut(
   authorSlug: string,
   productSlug: string,
 ): Promise<NextResponse> {
-  const loaded = await loadListenApiContext(request, authorSlug, productSlug, {
+  const loaded = await (routeDeps?.loadContext ?? loadListenApiContext)(request, authorSlug, productSlug, {
     purpose: "listen_stats",
   });
 
@@ -245,7 +257,7 @@ export async function handleListenStatsPut(
     .maybeSingle();
 
   if (audioError) {
-    console.error("listen_stats_audio_error", audioError.message);
+    logListenStorageFailure("listen_stats_audio", audioError);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 
@@ -292,36 +304,52 @@ export async function handleListenStatsPut(
   }
 
   try {
-    let acceptedUsageMs: number | null = null;
+    let usageFailed = false;
+    const writeUsage = async (): Promise<number | null> => {
+      if (!usageRequested || !clientEventId || !listeningKey || !phase || sampleSeq === null) {
+        return null;
+      }
+      try {
+        const usage = await (routeDeps?.applyUsage ?? applyPlaybackUsageHeartbeat)({
+          clientEventId,
+          sampleSeq,
+          listeningKey,
+          userId,
+          anonymousId,
+          sessionId,
+          practiceId: practice.id,
+          audioItemId,
+          positionMs,
+          clientMediaDeltaMs: derivedClientDelta,
+          playbackRate,
+          phase,
+        });
+        return usage.acceptedMs;
+      } catch (error) {
+        // Analytics and rating eligibility have independent trusted RPCs.
+        usageFailed = true;
+        logListenStorageFailure("playback_usage", error);
+        return null;
+      }
+    };
 
-    if (usageRequested && clientEventId && listeningKey && phase && sampleSeq !== null) {
-      const usage = await applyPlaybackUsageHeartbeat({
-        clientEventId,
-        sampleSeq,
-        listeningKey,
-        userId,
-        anonymousId,
-        sessionId,
-        practiceId: practice.id,
-        audioItemId,
-        positionMs,
-        clientMediaDeltaMs: derivedClientDelta,
-        playbackRate,
-        phase,
-      });
-      acceptedUsageMs = usage.acceptedMs;
-    }
-
-    if (accrueRating && userId) {
-      const ownState = await applyOwnPracticeListenStatsHeartbeat({
-        userId,
-        practiceId: practice.id,
-        audioItemId,
-        positionMs,
-        allowEligibility: canBecomeRatingEligible(access),
-        clientMediaDeltaMs: derivedClientDelta,
-        playbackRate,
-      });
+    // Start both writes independently: slow or failed analytics must not delay
+    // the rating RPC's trusted heartbeat timestamp or suppress eligibility.
+    const [acceptedUsageMs, ownState] = await Promise.all([
+      writeUsage(),
+      accrueRating && userId
+        ? (routeDeps?.applyHeartbeat ?? applyOwnPracticeListenStatsHeartbeat)({
+            userId,
+            practiceId: practice.id,
+            audioItemId,
+            positionMs,
+            allowEligibility: canBecomeRatingEligible(access),
+            clientMediaDeltaMs: derivedClientDelta,
+            playbackRate,
+          })
+        : Promise.resolve(null),
+    ]);
+    if (ownState) {
       return NextResponse.json(
         acceptedUsageMs == null ? ownState : { ...ownState, acceptedUsageMs },
       );
@@ -349,6 +377,10 @@ export async function handleListenStatsPut(
       }
     }
 
+    if (usageFailed) {
+      throw new Error("playback_usage_heartbeat_failed");
+    }
+
     return NextResponse.json({
       realListenedMs: 0,
       ratingEligible: false,
@@ -356,7 +388,7 @@ export async function handleListenStatsPut(
       acceptedUsageMs,
     });
   } catch (error) {
-    console.error("listen_stats_put_error", error);
+    logListenStorageFailure("listen_stats_put", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }

@@ -1,3 +1,4 @@
+import { messageForPracticeRatingError } from "@/lib/ratings/star-click";
 import { RATING_ELIGIBILITY_LISTEN_MS } from "@/lib/listen/listen-stats-constants";
 
 /** Russian plural for «секунда» in the accusative: 1 секунду, 2 секунды, 5 секунд. */
@@ -76,5 +77,11 @@ export function guestRatingMessageForError(error: string | undefined): string {
   if (error === "guest_session_required") {
     return GUEST_RATING_SESSION_COPY;
   }
-  return GUEST_RATING_SAVE_FAILED_COPY;
+  if (error === "guest_rating_claimed") {
+    return "Этот отклик уже связан с аккаунтом. Войдите в него, чтобы изменить оценку.";
+  }
+  if (error === "captcha_required") {
+    return "Пройдите проверку, чтобы сохранить оценку.";
+  }
+  return messageForPracticeRatingError(error);
 }

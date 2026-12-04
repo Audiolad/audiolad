@@ -1,5 +1,7 @@
 import "server-only";
 
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
+
 import {
   toListenStatsOwnState,
   type PracticeListenStatsOwnState,
@@ -62,6 +64,7 @@ export async function applyOwnPracticeListenStatsHeartbeat(input: {
   );
 
   if (error) {
+    logListenStorageFailure("listen_stats_heartbeat", error);
     throw new Error("listen_stats_heartbeat_failed");
   }
 

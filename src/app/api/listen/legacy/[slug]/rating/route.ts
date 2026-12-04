@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
+
 import {
   handlePracticeRatingGet,
   handlePracticeRatingPut,
@@ -31,7 +33,7 @@ export async function GET(request: Request, context: RouteContext) {
       resolved.productSlug,
     );
   } catch (error) {
-    console.error("practice_rating_legacy_get_error", error);
+    logListenStorageFailure("practice_rating_legacy_get", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }
@@ -51,7 +53,7 @@ export async function PUT(request: Request, context: RouteContext) {
       resolved.productSlug,
     );
   } catch (error) {
-    console.error("practice_rating_legacy_put_error", error);
+    logListenStorageFailure("practice_rating_legacy_put", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
+
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import type { PlaybackUsagePhase } from "@/lib/listen/playback-usage";
 
@@ -54,6 +56,7 @@ export async function applyPlaybackUsageHeartbeat(input: {
   });
 
   if (error) {
+    logListenStorageFailure("playback_usage_heartbeat", error);
     throw new Error("playback_usage_heartbeat_failed");
   }
 

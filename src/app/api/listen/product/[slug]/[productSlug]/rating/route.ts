@@ -1,3 +1,4 @@
+import { observeListenApi } from "@/lib/listen/api-diagnostics";
 import {
   handlePracticeRatingGet,
   handlePracticeRatingPut,
@@ -8,21 +9,15 @@ type RouteContext = {
 };
 
 export async function GET(request: Request, context: RouteContext) {
-  try {
+  return observeListenApi("/api/listen/product/[author]/[product]/rating", "GET", async () => {
     const { slug: authorSlug, productSlug } = await context.params;
-    return await handlePracticeRatingGet(request, authorSlug, productSlug);
-  } catch (error) {
-    console.error("practice_rating_get_error", error);
-    return Response.json({ error: "internal_error" }, { status: 500 });
-  }
+    return handlePracticeRatingGet(request, authorSlug, productSlug);
+  });
 }
 
 export async function PUT(request: Request, context: RouteContext) {
-  try {
+  return observeListenApi("/api/listen/product/[author]/[product]/rating", "PUT", async () => {
     const { slug: authorSlug, productSlug } = await context.params;
-    return await handlePracticeRatingPut(request, authorSlug, productSlug);
-  } catch (error) {
-    console.error("practice_rating_put_error", error);
-    return Response.json({ error: "internal_error" }, { status: 500 });
-  }
+    return handlePracticeRatingPut(request, authorSlug, productSlug);
+  });
 }

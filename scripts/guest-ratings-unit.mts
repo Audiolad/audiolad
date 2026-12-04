@@ -24,6 +24,7 @@ import {
 } from "../src/lib/ratings/guest/claim";
 import { claimGuestRatingsForUser } from "../src/lib/ratings/guest/claim-server";
 import {
+  guestRatingMessageForError,
   GUEST_RATING_ADMIN_NO_IP_SANCTION,
   formatGuestSessionAdminLabel,
   formatGuestRatingNotEligibleCopy,
@@ -758,6 +759,8 @@ function testSurfacesAndRegisteredRegression() {
   const readAggregate = read("src/lib/ratings/read.ts");
   assert.match(readAggregate, /isGuestRatingsIncludedInPublicAggregate/);
   assert.match(readAggregate, /return registered;/);
+  assert.doesNotMatch(readAggregate, /console\.error\(/);
+  assert.match(readAggregate, /logListenStorageFailure\("guest_rating_include"/);
 
   const maxPlayer = read("src/components/max/MaxAudioPlayer.tsx");
   const listenClient = read("src/lib/ratings/guest/listen-client.ts");
@@ -812,6 +815,11 @@ function testSourceContracts() {
   assert.doesNotMatch(ratingServer, /captcha_failures \+ 1/);
   assert.match(ratingServer, /record_guest_captcha_failure/);
   assert.match(ratingServer, /reset_guest_captcha_failures/);
+  assert.doesNotMatch(ratingServer, /console\.error\(/);
+  assert.doesNotMatch(ratingServer, /logListenStorageFailure\([^\n]+\.(?:message|details|hint)/);
+  assert.match(ratingServer, /logListenStorageFailure\("guest_captcha_failure_record"/);
+  assert.match(ratingServer, /logListenStorageFailure\("guest_rating_put"/);
+  assert.match(ratingServer, /logListenStorageFailure\("guest_captcha_failure_reset"/);
 }
 
 async function testClaimServerTouchesNoDbWhenOff() {
@@ -880,6 +888,13 @@ async function testClaimServerTouchesNoDbWhenOff() {
 }
 
 function testNotEligibleCopy() {
+  assert.match(guestRatingMessageForError("unauthorized"), /Войдите/);
+  assert.match(guestRatingMessageForError("rate_limited"), /Подождите минуту/);
+  assert.match(guestRatingMessageForError("guest_rating_claimed"), /уже связан с аккаунтом/);
+  assert.match(guestRatingMessageForError("captcha_required"), /Пройдите проверку/);
+  assert.match(guestRatingMessageForError("guest_session_required"), /Разрешите cookie/);
+  assert.equal(guestRatingMessageForError("storage_unavailable"),
+    "Не удалось сохранить оценку. Попробуйте ещё раз.");
   assert.equal(
     GUEST_RATING_NOT_ELIGIBLE_COPY,
     "Послушайте минимум 40 секунд, чтобы оставить свой отклик.",

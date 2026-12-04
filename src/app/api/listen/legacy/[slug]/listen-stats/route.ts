@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { logListenStorageFailure } from "@/lib/listen/api-diagnostics";
+
 import { handleListenStatsGet, handleListenStatsPut } from "@/lib/listen/listen-stats-route";
 import { resolveLegacyPracticePath } from "@/lib/products/lookup";
 import { createClientFromRequest } from "@/lib/supabase/request-client";
@@ -28,7 +30,7 @@ export async function GET(request: Request, context: RouteContext) {
       resolved.productSlug,
     );
   } catch (error) {
-    console.error("listen_stats_legacy_get_error", error);
+    logListenStorageFailure("listen_stats_legacy_get", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }
@@ -48,7 +50,7 @@ export async function PUT(request: Request, context: RouteContext) {
       resolved.productSlug,
     );
   } catch (error) {
-    console.error("listen_stats_legacy_put_error", error);
+    logListenStorageFailure("listen_stats_legacy_put", error);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }
