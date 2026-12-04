@@ -2,6 +2,7 @@
 
 import EditorialPracticePickerSheet from "@/components/playlists/EditorialPracticePickerSheet";
 import PlayAllButton from "@/components/playlists/PlayAllButton";
+import PlaylistAuthorPageSettings from "@/components/playlists/PlaylistAuthorPageSettings";
 import PlaylistCover from "@/components/playlists/PlaylistCover";
 import PlaylistItemRow from "@/components/playlists/PlaylistItemRow";
 import PlaylistItemsSortableList from "@/components/playlists/PlaylistItemsSortableList";
@@ -609,6 +610,10 @@ export default function PlaylistDetailClient({
           />
         </div>
       </header>
+
+      {!detail.playlist.is_editorial ? (
+        <PlaylistAuthorPageSettings playlistId={detail.playlist.id} visibility={detail.playlist.visibility} />
+      ) : null}
 
       {hasUnavailable ? (
         <p className="mt-5 rounded-[18px] border border-[#f0e0c8] bg-[#fff8ee] px-4 py-3 text-sm text-[#8a6a3d]">

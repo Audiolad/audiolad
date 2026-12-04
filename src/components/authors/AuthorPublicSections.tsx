@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import PlaylistCard from "@/components/playlists/catalog/PlaylistCard";
+import type { PlaylistListingItem } from "@/lib/playlists/listing-contract";
 
 import type { AuthorPublicProduct } from "@/lib/authors/public-page";
 import { isProductFree } from "@/lib/products/price-format";
@@ -154,6 +156,24 @@ export function AuthorProductsSection({
           {expanded ? "Свернуть" : "Показать все"}
         </button>
       ) : null}
+    </section>
+  );
+}
+
+export function AuthorPlaylistsSection({ playlists, isAuthenticated, authorPath }: {
+  playlists: PlaylistListingItem[];
+  isAuthenticated: boolean;
+  authorPath: string;
+}) {
+  if (!playlists.length) return null;
+  return (
+    <section className="mt-10" aria-labelledby="author-playlists-heading">
+      <h2 id="author-playlists-heading" className="text-[22px] font-semibold xl:text-[24px]">Плейлисты автора</h2>
+      <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+        {playlists.map((item) => (
+          <PlaylistCard key={item.id} item={item} isAuthenticated={isAuthenticated} signInReturnPath={authorPath} />
+        ))}
+      </div>
     </section>
   );
 }
