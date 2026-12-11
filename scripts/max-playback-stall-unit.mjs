@@ -169,4 +169,24 @@ function onPauseSlice() {
   return hook.slice(a, hook.indexOf("const onEnded = ", a)).replace(/\/\/.*$/gm, "");
 }
 
+
+// Allowlists: free text in stage / client / events is rejected.
+{
+  const good = buildMaxPlaybackDiag({
+    stage: "stall_resign", attempt: 0, readyState: 0, networkState: 3, paused: false,
+    primedAtMs: null, nowMs: 1, visibility: "visible",
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome/159.0 Safari/537.36",
+    mode: "full", events: ["press@0", "play@3", "loadstart@9"],
+  });
+  assert.ok(sanitizeMaxPlaybackDiag(good));
+  assert.equal(sanitizeMaxPlaybackDiag(good).client, "mac-chrome");
+  assert.equal(sanitizeMaxPlaybackDiag({ ...good, stage: "sometokenvalue" }), null);
+  assert.equal(sanitizeMaxPlaybackDiag({ ...good, client: "secret-token" }), null);
+  assert.equal(sanitizeMaxPlaybackDiag({ ...good, events: ["secrettoken@5"] }), null);
+}
+assert.match(hook, /sourceEpochRef\.current !== sourceEpoch/);
+assert.match(hook, /clearCurrentMediaSource = useCallback\(\(\) => \{[\s\S]{0,260}sourceEpochRef\.current \+= 1/);
+const liveFn = hook.slice(hook.indexOf("const isLive = "), hook.indexOf("const result = await fetchAudioRef"));
+assert.match(liveFn, /isMaxPlaybackStalled\(/);
+
 console.log("max-playback-stall-unit: ok");

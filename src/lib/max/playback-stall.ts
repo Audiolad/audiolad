@@ -47,6 +47,13 @@ export async function readMaxResponseBounded(
 }
 
 const TRACE_LIMIT = 16;
+const STAGES = new Set(["stall_resign", "stall_blob", "stall_failed"]);
+const CLIENT_OS = new Set(["ios", "android", "mac", "windows", "linux", "other"]);
+const CLIENT_ENGINE = new Set(["chrome", "firefox", "safari", "other"]);
+const TRACE_NAMES = new Set([
+  "press", "prime", "stall", "play", "loadstart", "loadedmetadata", "canplay",
+  "playing", "waiting", "stalled", "suspend", "abort", "emptied", "error", "pause",
+]);
 const VISIBILITY = new Set(["visible", "hidden", "prerender", "unknown"]);
 
 export type MaxStallRecovery = "resign" | "blob" | "fail";
@@ -137,6 +144,16 @@ function intInRange(value: unknown, min: number, max: number): number | null {
     : null;
 }
 
+function isKnownClient(client: string): boolean {
+  const [os, engine, extra] = client.split("-");
+  return extra === undefined && CLIENT_OS.has(os) && CLIENT_ENGINE.has(engine ?? "");
+}
+
+function isKnownTraceEvent(event: string): boolean {
+  const match = /^([a-z]{2,16})@(\d{1,6})$/.exec(event);
+  return match !== null && TRACE_NAMES.has(match[1]);
+}
+
 /** Server side: keep only fixed, harmless fields. Anything else drops the report. */
 export function sanitizeMaxPlaybackDiag(raw: unknown): MaxPlaybackDiag | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -148,7 +165,7 @@ export function sanitizeMaxPlaybackDiag(raw: unknown): MaxPlaybackDiag | null {
     value.primedAgeSec === null ? null : intInRange(value.primedAgeSec, 0, 86_400);
   if (
     typeof value.stage !== "string" ||
-    !/^[a-z_]{1,24}$/.test(value.stage) ||
+    !STAGES.has(value.stage) ||
     attempt === null ||
     readyState === null ||
     networkState === null ||
@@ -158,12 +175,12 @@ export function sanitizeMaxPlaybackDiag(raw: unknown): MaxPlaybackDiag | null {
     typeof value.visibility !== "string" ||
     !VISIBILITY.has(value.visibility) ||
     typeof value.client !== "string" ||
-    !/^[a-z]{2,10}-[a-z]{2,10}$/.test(value.client) ||
+    !isKnownClient(value.client) ||
     (value.mode !== "full" && value.mode !== "preview") ||
     !Array.isArray(value.events) ||
     value.events.length > TRACE_LIMIT ||
     !value.events.every(
-      (event) => typeof event === "string" && /^[a-z]{2,16}@\d{1,6}$/.test(event),
+      (event) => typeof event === "string" && isKnownTraceEvent(event),
     )
   ) {
     return null;

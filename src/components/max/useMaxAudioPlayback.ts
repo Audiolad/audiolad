@@ -129,6 +129,7 @@ export function useMaxAudioPlayback({
   // older play() passes its own token and must not cancel a newer watchdog.
   const stallTokenRef = useRef(0);
   const pauseEpochRef = useRef(0);
+  const sourceEpochRef = useRef(0);
   const clearStallTimer = useCallback((token?: number | null) => {
     if (token === null || (token !== undefined && token !== stallTokenRef.current)) {
       return;
@@ -186,6 +187,7 @@ export function useMaxAudioPlayback({
     if (!audio) {
       return;
     }
+    sourceEpochRef.current += 1; // pending play() rejections of the old source are stale now
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -262,11 +264,21 @@ export function useMaxAudioPlayback({
         liveIntendedPlaying: intendedPlayingRef.current,
       });
       if (shouldPlayNow) {
+        sourceEpochRef.current += 1;
+        const sourceEpoch = sourceEpochRef.current;
         const stallToken = armStallWatchdog(input.generation);
         try {
           await audio.play();
         } catch (playError) {
           clearStallTimer(stallToken);
+          if (
+            sourceEpochRef.current !== sourceEpoch ||
+            isMaxPlayInterruption(playError) ||
+            isStaleMaxAudioRequest(input.generation, generationRef.current)
+          ) {
+            // A newer source or a pause owns the element now; this rejection is stale.
+            return;
+          }
           reportPlayRejection(playError, "after_source");
           setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
           setIsPlaying(false);
@@ -348,10 +360,13 @@ export function useMaxAudioPlayback({
     const generation = generationRef.current;
     stallAttemptRef.current = 0;
     traceEvent("press");
+    sourceEpochRef.current += 1;
+    const sourceEpoch = sourceEpochRef.current;
     const stallToken = armStallWatchdog(generation);
     void audio.play().catch((playError: unknown) => {
       clearStallTimer(stallToken);
       if (
+        sourceEpochRef.current !== sourceEpoch ||
         isMaxPlayInterruption(playError) ||
         isStaleMaxAudioRequest(generation, generationRef.current)
       ) {
@@ -583,7 +598,15 @@ export function useMaxAudioPlayback({
         !controller.signal.aborted &&
         !isStaleMaxAudioRequest(generation, generationRef.current) &&
         pauseEpochRef.current === pauseEpoch &&
-        intendedPlayingRef.current;
+        intendedPlayingRef.current &&
+        // The original element may have started while we were signing or downloading.
+        isMaxPlaybackStalled({
+          hasSource: hasMaxAudioElementSource(audio),
+          intendedPlaying: intendedPlayingRef.current,
+          paused: audio.paused,
+          hasError: audio.error !== null,
+          readyState: audio.readyState,
+        });
 
       const result = await fetchAudioRef.current(trackId, controller.signal, diag).catch(
         () => ({ ok: false as const, reason: "error" }),
