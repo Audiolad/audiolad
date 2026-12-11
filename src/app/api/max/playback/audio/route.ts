@@ -3,6 +3,7 @@ import "server-only";
 import { readMaxJsonPost } from "@/lib/max/authenticated-post";
 import { signMaxPlaybackAudio } from "@/lib/max/playback";
 import { verifyMaxPlaybackTicket } from "@/lib/max/playback-ticket";
+import { sanitizeMaxPlaybackDiag } from "@/lib/max/playback-stall";
 import { resolveMaxNativeUser } from "@/lib/max/session-binding";
 import { MAX_EXTERNAL_IDENTITY_PROVIDER } from "@/lib/max/touch-external-identity";
 
@@ -37,6 +38,21 @@ export async function POST(request: Request) {
       if (ticket.reason === "malformed") return fail("invalid_request", 400);
       if (ticket.reason === "expired") return fail("playback_expired", 401);
       return fail("invalid_ticket", 401);
+    }
+
+    if (parsed.body.diag !== undefined) {
+      // Client-side stall snapshot (fixed, sanitized fields only; no user data).
+      const diag = sanitizeMaxPlaybackDiag(parsed.body.diag);
+      if (diag) {
+        console.warn(
+          "max_playback_client_diag",
+          JSON.stringify({
+            productSlug: ticket.claims.productSlug,
+            track: parsed.body.trackId.trim().replace(/[^0-9a-f]/gi, "").slice(0, 8),
+            ...diag,
+          }),
+        );
+      }
     }
 
     const native = await resolveMaxNativeUser(

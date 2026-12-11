@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  MAX_PLAY_STALL_MS,
+  MAX_STALL_BLOB_MAX_BYTES,
+  buildMaxPlaybackDiag,
+  decideMaxStallRecovery,
+  isMaxPlaybackStalled,
+  pushMaxTraceEvent,
+  sanitizeMaxPlaybackDiag,
+} from "../src/lib/max/playback-stall.ts";
+
+// Recovery ladder: sign again, then download as a blob, then give up.
+assert.equal(decideMaxStallRecovery(0), "resign");
+assert.equal(decideMaxStallRecovery(1), "blob");
+assert.equal(decideMaxStallRecovery(2), "fail");
+assert.equal(decideMaxStallRecovery(9), "fail");
+assert.ok(MAX_PLAY_STALL_MS >= 5_000 && MAX_PLAY_STALL_MS <= 15_000);
+assert.ok(MAX_STALL_BLOB_MAX_BYTES >= 50 * 1024 * 1024);
+
+// The exact screenshot state: play accepted, no data yet, no error.
+const stalled = { hasSource: true, intendedPlaying: true, paused: false, hasError: false, readyState: 0 };
+assert.equal(isMaxPlaybackStalled(stalled), true);
+assert.equal(isMaxPlaybackStalled({ ...stalled, readyState: 1 }), true);
+assert.equal(isMaxPlaybackStalled({ ...stalled, readyState: 2 }), false);
+assert.equal(isMaxPlaybackStalled({ ...stalled, readyState: 4 }), false);
+assert.equal(isMaxPlaybackStalled({ ...stalled, paused: true }), false);
+assert.equal(isMaxPlaybackStalled({ ...stalled, intendedPlaying: false }), false);
+assert.equal(isMaxPlaybackStalled({ ...stalled, hasError: true }), false);
+assert.equal(isMaxPlaybackStalled({ ...stalled, hasSource: false }), false);
+
+// Trace buffer: bounded, names reduced to letters, offsets clamped.
+let trace = [];
+for (let i = 0; i < 40; i += 1) trace = pushMaxTraceEvent(trace, "play", i * 10);
+assert.equal(trace.length, 16);
+assert.equal(trace[15], "play@390");
+assert.deepEqual(pushMaxTraceEvent([], "Load-Start 1", 5), ["loadstart@5"]);
+assert.deepEqual(pushMaxTraceEvent([], "123", 5), []);
+assert.deepEqual(pushMaxTraceEvent([], "x", -5), ["x@0"]);
+assert.deepEqual(pushMaxTraceEvent([], "x", 5_000_000), ["x@999999"]);
+
+const mac =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+const diag = buildMaxPlaybackDiag({
+  stage: "stall_resign",
+  attempt: 0,
+  readyState: 0,
+  networkState: 2,
+  paused: false,
+  primedAtMs: 1_000,
+  nowMs: 121_400,
+  visibility: "visible",
+  userAgent: mac,
+  mode: "full",
+  events: ["press@1", "play@2"],
+});
+assert.deepEqual(diag, {
+  stage: "stall_resign",
+  attempt: 0,
+  readyState: 0,
+  networkState: 2,
+  paused: false,
+  primed: true,
+  primedAgeSec: 120,
+  visibility: "visible",
+  client: "mac-chrome",
+  mode: "full",
+  events: ["press@1", "play@2"],
+});
+assert.deepEqual(sanitizeMaxPlaybackDiag(JSON.parse(JSON.stringify(diag))), diag);
+assert.equal(
+  buildMaxPlaybackDiag({ ...diag, primedAtMs: null, nowMs: 5, visibility: "weird", userAgent: null }).visibility,
+  "unknown",
+);
+assert.equal(
+  buildMaxPlaybackDiag({ ...diag, primedAtMs: null, nowMs: 5, userAgent: mac, visibility: "visible" }).primedAgeSec,
+  null,
+);
+
+// Server sanitizer: fixed fields only; anything unexpected drops the whole report.
+const bad = (patch) => sanitizeMaxPlaybackDiag({ ...diag, ...patch });
+assert.equal(bad({ stage: "Stall resign" }), null);
+assert.equal(bad({ attempt: 99 }), null);
+assert.equal(bad({ readyState: 7 }), null);
+assert.equal(bad({ networkState: -1 }), null);
+assert.equal(bad({ paused: "no" }), null);
+assert.equal(bad({ visibility: "<script>" }), null);
+assert.equal(bad({ client: "Mac OS 10.15 Chrome 159" }), null);
+assert.equal(bad({ mode: "other" }), null);
+assert.equal(bad({ primedAgeSec: -1 }), null);
+assert.equal(bad({ events: ["https://example.test/?token=abc"] }), null);
+assert.equal(bad({ events: Array.from({ length: 17 }, () => "play@1") }), null);
+assert.equal(sanitizeMaxPlaybackDiag(null), null);
+assert.equal(sanitizeMaxPlaybackDiag([]), null);
+assert.equal(sanitizeMaxPlaybackDiag("x"), null);
+const extra = sanitizeMaxPlaybackDiag({ ...diag, cookie: "secret", url: "https://x.test/?token=1" });
+assert.deepEqual(extra, diag, "unknown keys are not copied");
+
+// Hook wiring.
+const hook = readFileSync(join(process.cwd(), "src/components/max/useMaxAudioPlayback.ts"), "utf8");
+assert.match(hook, /armStallWatchdog\(input\.generation\)/, "applySource arms the watchdog before awaiting play()");
+const direct = hook.slice(hook.indexOf("const startDirectPlay = useCallback"), hook.indexOf("const play = useCallback"));
+assert.match(direct, /armStallWatchdog\(generation\)/);
+assert.ok(direct.indexOf("armStallWatchdog(generation)") < direct.indexOf("audio.play()"));
+const onPlayingFn = hook.slice(hook.indexOf("const onPlaying = "), hook.indexOf("const onPause = "));
+assert.match(onPlayingFn, /clearStallTimer\(\)/);
+assert.match(onPlayingFn, /stallAttemptRef\.current = 0/);
+const pauseFn = hook.slice(hook.indexOf("const pause = useCallback"), hook.indexOf("const seek = useCallback"));
+assert.match(pauseFn, /clearStallTimer\(\)/);
+const invalidateFn = hook.slice(hook.indexOf("const invalidatePlayback = useCallback"), hook.indexOf("const applySource = useCallback"));
+assert.match(invalidateFn, /clearStallTimer\(\)/);
+const recoverFn = hook.slice(hook.indexOf("const recoverStalledPlayback"), hook.indexOf("onStallRef.current = "));
+assert.match(recoverFn, /isMaxPlaybackStalled\(/);
+assert.match(recoverFn, /fetchAudioRef\.current\(trackId, controller\.signal, diag\)/);
+assert.match(recoverFn, /action === "blob"/);
+assert.match(recoverFn, /URL\.createObjectURL\(blob\)/);
+assert.match(recoverFn, /failStalledPlayback\(\)/);
+assert.match(hook, /audio\.preload = "metadata"/);
+assert.doesNotMatch(hook, /—/);
+
+// The product page sends the snapshot with the signing request; the route logs sanitized fields only.
+const home = readFileSync(join(process.cwd(), "src/components/max/MaxAuthenticatedHome.tsx"), "utf8");
+assert.match(home, /\.\.\.\(diag \? \{ diag \} : \{\}\)/);
+const route = readFileSync(join(process.cwd(), "src/app/api/max/playback/audio/route.ts"), "utf8");
+assert.match(route, /sanitizeMaxPlaybackDiag\(parsed\.body\.diag\)/);
+assert.ok(route.indexOf("verifyMaxPlaybackTicket") < route.indexOf("sanitizeMaxPlaybackDiag(parsed.body.diag)"), "only ticket holders can log");
+assert.doesNotMatch(route, /console\.warn\([^)]*(initData|cookie|token)/i);
+const playerSrc = readFileSync(join(process.cwd(), "src/lib/max/playback-stall.ts"), "utf8");
+assert.doesNotMatch(playerSrc, /—/);
+
+console.log("max-playback-stall-unit: ok");

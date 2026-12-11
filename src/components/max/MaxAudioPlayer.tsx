@@ -16,6 +16,7 @@ import {
   type MaxExternalQueueNavigation,
 } from "@/lib/max/max-audio-playback";
 import type { MaxPlaybackSession } from "@/lib/max/playback-types";
+import type { MaxPlaybackDiag } from "@/lib/max/playback-stall";
 
 function formatClock(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) {
@@ -43,6 +44,7 @@ export default function MaxAudioPlayer({
   fetchAudio: (
     trackId: string,
     signal: AbortSignal,
+    diag?: MaxPlaybackDiag,
   ) => Promise<
     { ok: true; url: string; objectUrl?: boolean } | { ok: false; reason: string }
   >;

@@ -652,7 +652,7 @@ export default function MaxAuthenticatedHome({
                   onBindSelectTrack={bindSelectTrack}
                   onPlayingChange={setPlaying}
                   onActiveTrackChange={reportActiveTrack}
-                  fetchAudio={async (trackId, signal) => {
+                  fetchAudio={async (trackId, signal, diag) => {
                     if (playback.session.playbackMode === "preview") {
                       const response = await fetch(MAX_PLAYBACK_PREVIEW_PATH, {
                         method: "POST",
@@ -683,6 +683,7 @@ export default function MaxAuthenticatedHome({
                       body: JSON.stringify({
                         playbackTicket: playback.playbackTicket,
                         trackId,
+                        ...(diag ? { diag } : {}),
                       }),
                       cache: "no-store",
                       signal,
