@@ -189,4 +189,14 @@ assert.match(hook, /clearCurrentMediaSource = useCallback\(\(\) => \{[\s\S]{0,26
 const liveFn = hook.slice(hook.indexOf("const isLive = "), hook.indexOf("const result = await fetchAudioRef"));
 assert.match(liveFn, /isMaxPlaybackStalled\(/);
 
+
+// Recovery timeouts, press supersedes recovery, blob freed on failure.
+assert.match(hook, /armDeadline\(MAX_STALL_SIGN_TIMEOUT_MS\)/);
+assert.match(hook, /armDeadline\(MAX_STALL_BLOB_TIMEOUT_MS\)/);
+assert.match(hook, /timedOut && ownsRecovery\(\)/);
+const failFn = hook.slice(hook.indexOf("const failStalledPlayback"), hook.indexOf("const recoverStalledPlayback"));
+assert.match(failFn, /revokeObjectUrl\(\)/);
+const directFn = hook.slice(hook.indexOf("const startDirectPlay = useCallback"), hook.indexOf("const play = useCallback"));
+assert.match(directFn, /pauseEpochRef\.current \+= 1;[\s\S]*stopRequests\(\)/);
+
 console.log("max-playback-stall-unit: ok");

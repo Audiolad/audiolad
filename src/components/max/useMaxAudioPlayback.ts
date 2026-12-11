@@ -35,6 +35,8 @@ import {
 import {
   MAX_PLAY_STALL_MS,
   MAX_STALL_BLOB_MAX_BYTES,
+  MAX_STALL_BLOB_TIMEOUT_MS,
+  MAX_STALL_SIGN_TIMEOUT_MS,
   readMaxResponseBounded,
   buildMaxPlaybackDiag,
   decideMaxStallRecovery,
@@ -360,6 +362,9 @@ export function useMaxAudioPlayback({
     const generation = generationRef.current;
     stallAttemptRef.current = 0;
     traceEvent("press");
+    // A new press owns playback: cancel any recovery still signing or downloading.
+    pauseEpochRef.current += 1;
+    stopRequests();
     sourceEpochRef.current += 1;
     const sourceEpoch = sourceEpochRef.current;
     const stallToken = armStallWatchdog(generation);
@@ -377,7 +382,7 @@ export function useMaxAudioPlayback({
       setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
       setIsPlaying(false);
     });
-  }, [armStallWatchdog, clearStallTimer, traceEvent]);
+  }, [armStallWatchdog, clearStallTimer, stopRequests, traceEvent]);
 
   const play = useCallback(() => {
     const audio = audioRef.current;
@@ -543,10 +548,11 @@ export function useMaxAudioPlayback({
     intendedPlayingRef.current = false;
     primedRef.current = null;
     clearCurrentMediaSource();
+    revokeObjectUrl(); // free a downloaded blob that never started
     setIsPlaying(false);
     setIsPreparing(false);
     setError(PLAY_START_ERROR);
-  }, [clearCurrentMediaSource, clearStallTimer]);
+  }, [clearCurrentMediaSource, clearStallTimer, revokeObjectUrl]);
 
   const recoverStalledPlayback = useCallback(
     async (generation: number) => {
@@ -594,11 +600,27 @@ export function useMaxAudioPlayback({
       const controller = new AbortController();
       abortRef.current = controller;
       const pauseEpoch = pauseEpochRef.current;
-      const isLive = () =>
-        !controller.signal.aborted &&
+      // Network steps must not hang forever: a timeout ends in the clear error.
+      let timedOut = false;
+      let deadline: ReturnType<typeof setTimeout> | null = null;
+      const armDeadline = (ms: number) => {
+        if (deadline !== null) clearTimeout(deadline);
+        deadline = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, ms);
+      };
+      const clearDeadline = () => {
+        if (deadline !== null) clearTimeout(deadline);
+        deadline = null;
+      };
+      const ownsRecovery = () =>
         !isStaleMaxAudioRequest(generation, generationRef.current) &&
         pauseEpochRef.current === pauseEpoch &&
-        intendedPlayingRef.current &&
+        intendedPlayingRef.current;
+      const isLive = () =>
+        !controller.signal.aborted &&
+        ownsRecovery() &&
         // The original element may have started while we were signing or downloading.
         isMaxPlaybackStalled({
           hasSource: hasMaxAudioElementSource(audio),
@@ -608,12 +630,17 @@ export function useMaxAudioPlayback({
           readyState: audio.readyState,
         });
 
+      armDeadline(MAX_STALL_SIGN_TIMEOUT_MS);
       const result = await fetchAudioRef.current(trackId, controller.signal, diag).catch(
         () => ({ ok: false as const, reason: "error" }),
       );
+      clearDeadline();
       if (!isLive()) {
         if (result.ok && result.objectUrl && shouldRevokeMaxAudioObjectUrl(result.url)) {
           URL.revokeObjectURL(result.url);
+        }
+        if (timedOut && ownsRecovery()) {
+          failStalledPlayback();
         }
         return;
       }
@@ -627,18 +654,21 @@ export function useMaxAudioPlayback({
       if (action === "blob" && !objectUrl) {
         // The element never gets data from the URL: download the file ourselves.
         try {
+          armDeadline(MAX_STALL_BLOB_TIMEOUT_MS);
           const response = await fetch(url, { signal: controller.signal });
           if (!response.ok) {
             throw new Error("blob_unavailable");
           }
           const blob = await readMaxResponseBounded(response, MAX_STALL_BLOB_MAX_BYTES);
+          clearDeadline();
           if (!isLive()) {
             return;
           }
           url = URL.createObjectURL(blob);
           objectUrl = true;
         } catch {
-          if (isLive()) {
+          clearDeadline();
+          if (isLive() || (timedOut && ownsRecovery())) {
             failStalledPlayback();
           }
           return;

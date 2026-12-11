@@ -46,6 +46,8 @@ export async function readMaxResponseBounded(
   });
 }
 
+export const MAX_STALL_SIGN_TIMEOUT_MS = 10_000;
+export const MAX_STALL_BLOB_TIMEOUT_MS = 90_000;
 const TRACE_LIMIT = 16;
 const STAGES = new Set(["stall_resign", "stall_blob", "stall_failed"]);
 const CLIENT_OS = new Set(["ios", "android", "mac", "windows", "linux", "other"]);
