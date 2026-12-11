@@ -8,6 +8,44 @@ import { coarseMaxClient } from "@/lib/max/max-audio-playback";
  */
 export const MAX_PLAY_STALL_MS = 8_000;
 export const MAX_STALL_BLOB_MAX_BYTES = 150 * 1024 * 1024;
+
+/**
+ * Reads a response body into a Blob without ever holding more than maxBytes.
+ * Content-Length is only a hint (it can be absent or wrong), so the real byte
+ * count is enforced while streaming.
+ */
+export async function readMaxResponseBounded(
+  response: Response,
+  maxBytes: number,
+): Promise<Blob> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error("blob_too_large");
+  }
+  const body = response.body;
+  if (!body) {
+    throw new Error("blob_no_stream");
+  }
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error("blob_too_large");
+    }
+    chunks.push(value);
+  }
+  return new Blob(chunks as BlobPart[], {
+    type: response.headers.get("content-type") || "audio/mpeg",
+  });
+}
+
 const TRACE_LIMIT = 16;
 const VISIBILITY = new Set(["visible", "hidden", "prerender", "unknown"]);
 

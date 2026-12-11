@@ -9,6 +9,7 @@ import {
   decideMaxStallRecovery,
   isMaxPlaybackStalled,
   pushMaxTraceEvent,
+  readMaxResponseBounded,
   sanitizeMaxPlaybackDiag,
 } from "../src/lib/max/playback-stall.ts";
 
@@ -129,5 +130,43 @@ assert.ok(route.indexOf("verifyMaxPlaybackTicket") < route.indexOf("sanitizeMaxP
 assert.doesNotMatch(route, /console\.warn\([^)]*(initData|cookie|token)/i);
 const playerSrc = readFileSync(join(process.cwd(), "src/lib/max/playback-stall.ts"), "utf8");
 assert.doesNotMatch(playerSrc, /—/);
+
+
+// Bounded body read: the real byte count is enforced, not only Content-Length.
+{
+  const ok = await readMaxResponseBounded(
+    new Response(new Uint8Array(100), { headers: { "content-type": "audio/mpeg" } }),
+    1000,
+  );
+  assert.equal(ok.size, 100);
+  assert.equal(ok.type, "audio/mpeg");
+  // No content-length (streamed) but a body above the cap.
+  const stream = new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < 5; i += 1) controller.enqueue(new Uint8Array(400));
+      controller.close();
+    },
+  });
+  await assert.rejects(readMaxResponseBounded(new Response(stream), 1000), /blob_too_large/);
+  // A lying content-length is not trusted, a big declared one is rejected early.
+  await assert.rejects(
+    readMaxResponseBounded(
+      new Response(new Uint8Array(10), { headers: { "content-length": "5000" } }),
+      1000,
+    ),
+    /blob_too_large/,
+  );
+}
+
+// Race guards: tokens, pause epoch, full-mode only.
+assert.match(hook, /clearStallTimer\(stallToken\)/);
+assert.doesNotMatch(onPauseSlice(), /clearStallTimer/);
+assert.match(hook, /session\.playbackMode !== "full"[\s\S]{0,80}return null/);
+assert.match(hook, /pauseEpochRef\.current === pauseEpoch/);
+assert.match(hook, /readMaxResponseBounded\(response, MAX_STALL_BLOB_MAX_BYTES\)/);
+function onPauseSlice() {
+  const a = hook.indexOf("const onPause = ");
+  return hook.slice(a, hook.indexOf("const onEnded = ", a)).replace(/\/\/.*$/gm, "");
+}
 
 console.log("max-playback-stall-unit: ok");

@@ -35,6 +35,7 @@ import {
 import {
   MAX_PLAY_STALL_MS,
   MAX_STALL_BLOB_MAX_BYTES,
+  readMaxResponseBounded,
   buildMaxPlaybackDiag,
   decideMaxStallRecovery,
   isMaxPlaybackStalled,
@@ -124,7 +125,14 @@ export function useMaxAudioPlayback({
     seekRestoreRef.current = null;
   }, []);
 
-  const clearStallTimer = useCallback(() => {
+  // Each armed watchdog gets a token; a late event or rejection that belongs to an
+  // older play() passes its own token and must not cancel a newer watchdog.
+  const stallTokenRef = useRef(0);
+  const pauseEpochRef = useRef(0);
+  const clearStallTimer = useCallback((token?: number | null) => {
+    if (token === null || (token !== undefined && token !== stallTokenRef.current)) {
+      return;
+    }
     if (stallTimerRef.current !== null) {
       clearTimeout(stallTimerRef.current);
       stallTimerRef.current = null;
@@ -133,14 +141,20 @@ export function useMaxAudioPlayback({
 
   const onStallRef = useRef<(generation: number) => void>(() => {});
   const armStallWatchdog = useCallback(
-    (generation: number) => {
+    (generation: number): number | null => {
       clearStallTimer();
+      if (session.playbackMode !== "full") {
+        return null; // previews keep the previous behaviour
+      }
+      stallTokenRef.current += 1;
+      const token = stallTokenRef.current;
       stallTimerRef.current = setTimeout(() => {
         stallTimerRef.current = null;
         onStallRef.current(generation);
       }, MAX_PLAY_STALL_MS);
+      return token;
     },
-    [clearStallTimer],
+    [clearStallTimer, session.playbackMode],
   );
 
   const traceEvent = useCallback((name: string) => {
@@ -248,11 +262,11 @@ export function useMaxAudioPlayback({
         liveIntendedPlaying: intendedPlayingRef.current,
       });
       if (shouldPlayNow) {
-        armStallWatchdog(input.generation);
+        const stallToken = armStallWatchdog(input.generation);
         try {
           await audio.play();
         } catch (playError) {
-          clearStallTimer();
+          clearStallTimer(stallToken);
           reportPlayRejection(playError, "after_source");
           setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
           setIsPlaying(false);
@@ -334,9 +348,9 @@ export function useMaxAudioPlayback({
     const generation = generationRef.current;
     stallAttemptRef.current = 0;
     traceEvent("press");
-    armStallWatchdog(generation);
+    const stallToken = armStallWatchdog(generation);
     void audio.play().catch((playError: unknown) => {
-      clearStallTimer();
+      clearStallTimer(stallToken);
       if (
         isMaxPlayInterruption(playError) ||
         isStaleMaxAudioRequest(generation, generationRef.current)
@@ -409,6 +423,7 @@ export function useMaxAudioPlayback({
   }, [clearCurrentMediaSource, isPreparing, loadTrack, previewEnded, session.playbackMode, startDirectPlay, trackIndex]);
 
   const pause = useCallback(() => {
+    pauseEpochRef.current += 1;
     clearStallTimer();
     intendedPlayingRef.current = false;
     audioRef.current?.pause();
@@ -563,8 +578,12 @@ export function useMaxAudioPlayback({
       stopRequests();
       const controller = new AbortController();
       abortRef.current = controller;
+      const pauseEpoch = pauseEpochRef.current;
       const isLive = () =>
-        !controller.signal.aborted && !isStaleMaxAudioRequest(generation, generationRef.current);
+        !controller.signal.aborted &&
+        !isStaleMaxAudioRequest(generation, generationRef.current) &&
+        pauseEpochRef.current === pauseEpoch &&
+        intendedPlayingRef.current;
 
       const result = await fetchAudioRef.current(trackId, controller.signal, diag).catch(
         () => ({ ok: false as const, reason: "error" }),
@@ -586,11 +605,10 @@ export function useMaxAudioPlayback({
         // The element never gets data from the URL: download the file ourselves.
         try {
           const response = await fetch(url, { signal: controller.signal });
-          const declared = Number(response.headers.get("content-length"));
-          if (!response.ok || (Number.isFinite(declared) && declared > MAX_STALL_BLOB_MAX_BYTES)) {
+          if (!response.ok) {
             throw new Error("blob_unavailable");
           }
-          const blob = await response.blob();
+          const blob = await readMaxResponseBounded(response, MAX_STALL_BLOB_MAX_BYTES);
           if (!isLive()) {
             return;
           }
@@ -714,7 +732,9 @@ export function useMaxAudioPlayback({
       }
     };
     const onPause = () => {
-      clearStallTimer();
+      // The watchdog is not cleared here: a queued pause event from a recovery swap
+      // must not cancel the new watchdog. pause() clears it for a user pause, and
+      // isMaxPlaybackStalled ignores a paused element.
       setIsPlaying(false);
     };
     const onEnded = () => {
