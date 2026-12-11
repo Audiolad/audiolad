@@ -53,7 +53,7 @@ const STAGES = new Set(["stall_resign", "stall_blob", "stall_failed"]);
 const CLIENT_OS = new Set(["ios", "android", "mac", "windows", "linux", "other"]);
 const CLIENT_ENGINE = new Set(["chrome", "firefox", "safari", "other"]);
 const TRACE_NAMES = new Set([
-  "press", "prime", "stall", "play", "loadstart", "loadedmetadata", "canplay",
+  "press", "prime", "stall", "play", "loadstart", "loadedmetadata", "loadeddata", "seeking", "canplay",
   "playing", "waiting", "stalled", "suspend", "abort", "emptied", "error", "pause",
 ]);
 const VISIBILITY = new Set(["visible", "hidden", "prerender", "unknown"]);

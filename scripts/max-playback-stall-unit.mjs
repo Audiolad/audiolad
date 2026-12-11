@@ -207,4 +207,14 @@ assert.match(hook, /await applySource\(\{ url, resumeAt, shouldPlay: true, gener
 assert.match(hook, /Math\.max\(stallResumeRef\.current, nowAt\)/);
 assert.ok((hook.match(/stallResumeRef\.current = 0;/g) ?? []).length >= 3);
 
+
+// A seek or loaded data after the press means slow buffering, not a dead start.
+assert.match(hook, /dataSeenRef\.current = true/);
+assert.match(hook, /if \(dataSeenRef\.current\) \{\s*return;/);
+assert.ok(sanitizeMaxPlaybackDiag({
+  stage: "stall_blob", attempt: 1, readyState: 0, networkState: 2, paused: false, primed: true,
+  primedAgeSec: 4, visibility: "visible", client: "mac-chrome", mode: "full",
+  events: ["press@0", "loadeddata@5", "seeking@6"],
+}));
+
 console.log("max-playback-stall-unit: ok");

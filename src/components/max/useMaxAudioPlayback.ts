@@ -133,6 +133,7 @@ export function useMaxAudioPlayback({
   const pauseEpochRef = useRef(0);
   const sourceEpochRef = useRef(0);
   const stallResumeRef = useRef(0);
+  const dataSeenRef = useRef(false);
   const clearStallTimer = useCallback((token?: number | null) => {
     if (token === null || (token !== undefined && token !== stallTokenRef.current)) {
       return;
@@ -152,6 +153,7 @@ export function useMaxAudioPlayback({
       }
       stallTokenRef.current += 1;
       const token = stallTokenRef.current;
+      dataSeenRef.current = false;
       stallTimerRef.current = setTimeout(() => {
         stallTimerRef.current = null;
         onStallRef.current(generation);
@@ -565,6 +567,9 @@ export function useMaxAudioPlayback({
       if (!audio || !trackId || isStaleMaxAudioRequest(generation, generationRef.current)) {
         return;
       }
+      if (dataSeenRef.current) {
+        return; // data or a seek arrived after the press: slow buffering, not a dead start
+      }
       if (
         !isMaxPlaybackStalled({
           hasSource: hasMaxAudioElementSource(audio),
@@ -889,6 +894,8 @@ export function useMaxAudioPlayback({
       "play",
       "loadstart",
       "loadedmetadata",
+      "loadeddata",
+      "seeking",
       "canplay",
       "playing",
       "waiting",
@@ -900,7 +907,12 @@ export function useMaxAudioPlayback({
       "pause",
     ] as const;
     const traceHandlers = traceNames.map((name) => {
-      const handler = () => traceEvent(name);
+      const handler = () => {
+        traceEvent(name);
+        if (name === "loadeddata" || name === "canplay" || name === "seeking") {
+          dataSeenRef.current = true; // the element is alive: buffering is not a start stall
+        }
+      };
       audio.addEventListener(name, handler);
       return [name, handler] as const;
     });
