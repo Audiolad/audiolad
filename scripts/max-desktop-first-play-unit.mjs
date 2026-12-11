@@ -3,9 +3,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  MAX_PLAY_BLOCKED_ERROR,
+  MAX_PRIMED_SOURCE_MAX_AGE_MS,
   coarseMaxClient,
   describeMaxPlayRejection,
   hasMaxAudioElementSource,
+  isMaxPrimedSourceFresh,
+  maxPlayRejectionUserMessage,
+  shouldPrimeMaxAudioSource,
   shouldReflectMaxPlayEvent,
   unlockMaxAudioElementInGesture,
 } from "../src/lib/max/max-audio-playback.ts";
@@ -145,6 +150,55 @@ async function firstPress(audio, { unlock }) {
   );
 }
 
+// t1734u: the signed URL is put on the element before the first press, so the
+// first press is a plain play() inside the click and cannot be blocked.
+{
+  const audio = new GestureLockedAudio();
+  // Primed on mount (outside any gesture): no play() call, no network request.
+  audio.src = signedUrl;
+  assert.equal(audio.playCalls.length, 0);
+  assert.equal(audio.networkRequests, 0);
+  const started = click(audio, () => audio.play());
+  await started;
+  assert.equal(audio.paused, false);
+  assert.equal(audio.networkRequests, 1);
+  assert.deepEqual(audio.playCalls[0], { inGesture: true, hasSource: true });
+}
+
+const primeBase = {
+  playbackMode: "full",
+  hasTrack: true,
+  hasSource: false,
+  isPreparing: false,
+  hasError: false,
+  intendedPlaying: false,
+  alreadyAttempted: false,
+};
+assert.equal(shouldPrimeMaxAudioSource(primeBase), true);
+assert.equal(shouldPrimeMaxAudioSource({ ...primeBase, playbackMode: "preview" }), false);
+assert.equal(shouldPrimeMaxAudioSource({ ...primeBase, hasTrack: false }), false);
+assert.equal(shouldPrimeMaxAudioSource({ ...primeBase, hasSource: true }), false);
+assert.equal(shouldPrimeMaxAudioSource({ ...primeBase, isPreparing: true }), false);
+assert.equal(shouldPrimeMaxAudioSource({ ...primeBase, hasError: true }), false);
+assert.equal(shouldPrimeMaxAudioSource({ ...primeBase, intendedPlaying: true }), false);
+assert.equal(shouldPrimeMaxAudioSource({ ...primeBase, alreadyAttempted: true }), false);
+
+assert.equal(isMaxPrimedSourceFresh(1_000, 1_000 + MAX_PRIMED_SOURCE_MAX_AGE_MS - 1), true);
+assert.equal(isMaxPrimedSourceFresh(1_000, 1_000 + MAX_PRIMED_SOURCE_MAX_AGE_MS), false);
+assert.ok(MAX_PRIMED_SOURCE_MAX_AGE_MS < 60 * 60 * 1000, "re-sign before the one-hour URL TTL");
+
+assert.equal(maxPlayRejectionUserMessage(notAllowedForMessage(), "fallback"), MAX_PLAY_BLOCKED_ERROR);
+assert.equal(maxPlayRejectionUserMessage(new Error("x"), "fallback"), "fallback");
+assert.equal(maxPlayRejectionUserMessage("boom", "fallback"), "fallback");
+assert.equal(maxPlayRejectionUserMessage(null, "fallback"), "fallback");
+assert.doesNotMatch(MAX_PLAY_BLOCKED_ERROR, /—/);
+
+function notAllowedForMessage() {
+  const error = new Error("x");
+  error.name = "NotAllowedError";
+  return error;
+}
+
 assert.equal(shouldReflectMaxPlayEvent(false), false);
 assert.equal(shouldReflectMaxPlayEvent(true), true);
 
@@ -190,7 +244,22 @@ const onPlayFn = hook.slice(hook.indexOf("const onPlay = "), hook.indexOf("const
 assert.match(onPlayFn, /shouldReflectMaxPlayEvent\(hasMaxAudioElementSource\(audio\)\)/);
 assert.equal((hook.match(/reportPlayRejection\(playError/g) ?? []).length, 3);
 assert.doesNotMatch(hook, /setError\([^)]*errorName/);
-assert.doesNotMatch(hook, /setError\([^)]*playError/);
+assert.doesNotMatch(hook, /setError\(playError/);
+assert.equal((hook.match(/maxPlayRejectionUserMessage\(playError, PLAY_START_ERROR\)/g) ?? []).length, 3);
+
+// Priming wiring: sign ahead, play() directly in the click, drop stale or never-played URLs.
+assert.match(hook, /shouldPrimeMaxAudioSource\(/);
+assert.match(hook, /primedRef\.current = \{ trackId: primeTrackId, at: Date\.now\(\) \}/);
+assert.match(playFn, /isMaxPrimedSourceFresh\(primed\.at, Date\.now\(\)\)/);
+assert.ok(
+  playFn.indexOf("if (hasSource && audio)") < playFn.indexOf("unlockMaxAudioElementInGesture(audio)"),
+  "a primed source is played directly, without the unlock path",
+);
+assert.match(selectFn, /primedRef\.current = null;\s*clearCurrentMediaSource\(\);/);
+assert.match(onPlayingFnOf(hook), /primedRef\.current = null/);
+function onPlayingFnOf(source) {
+  return source.slice(source.indexOf("const onPlaying = "), source.indexOf("const onPause = "));
+}
 assert.doesNotMatch(hook, /—/);
 assert.match(hook, /const PLAY_START_ERROR = "Не удалось начать воспроизведение\.";/);
 

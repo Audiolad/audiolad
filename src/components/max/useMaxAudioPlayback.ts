@@ -8,7 +8,9 @@ import {
   decideMaxSignedUrlRecovery,
   describeMaxPlayRejection,
   hasMaxAudioElementSource,
+  isMaxPrimedSourceFresh,
   isStaleMaxAudioRequest,
+  maxPlayRejectionUserMessage,
   maxTrackSwitchVisibleReset,
   nextMaxTrackIndex,
   previousMaxTrackIndex,
@@ -21,6 +23,7 @@ import {
   shouldClearMaxPreviewEndedAfterSeek,
   shouldReplayMaxPreviewFromStart,
   shouldResetMaxRecoveryCycle,
+  shouldPrimeMaxAudioSource,
   shouldShowMaxTrackNavigation,
   shouldResumeAfterMaxResign,
   shouldRevokeMaxAudioObjectUrl,
@@ -79,6 +82,10 @@ export function useMaxAudioPlayback({
   const currentTrackIdRef = useRef<string | null>(null);
   const seekRestoreRef = useRef<(() => void) | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const fetchAudioRef = useRef(fetchAudio);
+  // Signed URL put on the element before the first press (full listening only).
+  const primedRef = useRef<{ trackId: string; at: number } | null>(null);
+  const primeAttemptedRef = useRef<Set<string>>(new Set());
 
   const [trackIndex, setTrackIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -129,6 +136,7 @@ export function useMaxAudioPlayback({
     generationRef.current += 1;
     clearSeekRestore();
     intendedPlayingRef.current = false;
+    primedRef.current = null;
     clearCurrentMediaSource();
     revokeObjectUrl();
     setIsPlaying(false);
@@ -196,7 +204,7 @@ export function useMaxAudioPlayback({
           await audio.play();
         } catch (playError) {
           reportPlayRejection(playError, "after_source");
-          setError(PLAY_START_ERROR);
+          setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
           setIsPlaying(false);
         }
       }
@@ -213,6 +221,7 @@ export function useMaxAudioPlayback({
 
       stopRequests();
       clearSeekRestore();
+      primedRef.current = null;
       generationRef.current += 1;
       const generation = generationRef.current;
       const controller = new AbortController();
@@ -270,7 +279,14 @@ export function useMaxAudioPlayback({
 
   const play = useCallback(() => {
     const audio = audioRef.current;
-    const hasSource = audio ? hasMaxAudioElementSource(audio) : false;
+    let hasSource = audio ? hasMaxAudioElementSource(audio) : false;
+    const primed = primedRef.current;
+    if (audio && hasSource && primed && !isMaxPrimedSourceFresh(primed.at, Date.now())) {
+      // A signed URL put on the element long ago may be expired: sign it again.
+      primedRef.current = null;
+      clearCurrentMediaSource();
+      hasSource = false;
+    }
     if (
       audio &&
       shouldReplayMaxPreviewFromStart({
@@ -285,16 +301,19 @@ export function useMaxAudioPlayback({
       setCurrentTime(0);
       void audio.play().catch((playError: unknown) => {
         reportPlayRejection(playError, "replay");
-        setError(PLAY_START_ERROR);
+        setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
       });
       return;
     }
 
     intendedPlayingRef.current = true;
     if (hasSource && audio) {
+      // Includes the primed first press: play() runs directly inside the click.
+      setError(null);
       void audio.play().catch((playError: unknown) => {
         reportPlayRejection(playError, "resume");
-        setError(PLAY_START_ERROR);
+        setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
+        setIsPlaying(false);
       });
       return;
     }
@@ -306,13 +325,13 @@ export function useMaxAudioPlayback({
     ) {
       return;
     }
-    // First press: no signed URL yet. Unlock the element inside this click so
+    // First press without a primed URL: unlock the element inside this click so
     // the play() after the fetch is allowed in desktop MAX.
     if (audio) {
       unlockMaxAudioElementInGesture(audio);
     }
     void loadTrack(trackIndex, true);
-  }, [isPreparing, loadTrack, previewEnded, session.playbackMode, trackIndex]);
+  }, [clearCurrentMediaSource, isPreparing, loadTrack, previewEnded, session.playbackMode, trackIndex]);
 
   const pause = useCallback(() => {
     intendedPlayingRef.current = false;
@@ -368,11 +387,16 @@ export function useMaxAudioPlayback({
       intendedPlayingRef.current = true;
       const audio = audioRef.current;
       if (audio) {
+        if (primedRef.current) {
+          // Never-played primed URL: drop it so the unlock below runs on an empty element.
+          primedRef.current = null;
+          clearCurrentMediaSource();
+        }
         unlockMaxAudioElementInGesture(audio);
       }
       void loadTrack(index, true);
     },
-    [loadTrack, tracks.length],
+    [clearCurrentMediaSource, loadTrack, tracks.length],
   );
 
   const nextTrack = useCallback(() => {
@@ -397,6 +421,70 @@ export function useMaxAudioPlayback({
     selectTrack(previous);
   }, [selectTrack, session.playbackMode, trackIndex, tracks.length]);
 
+  // Sign the current track in advance so the first press is a plain play() in
+  // the click (desktop MAX rejects a play() that follows an async fetch).
+  const primeTrackId = tracks[trackIndex]?.trackId ?? null;
+  const hasPrimeError = error !== null;
+  useEffect(() => {
+    fetchAudioRef.current = fetchAudio;
+  }, [fetchAudio]);
+  useEffect(() => {
+    const audio = audioRef.current;
+    const attempted = primeAttemptedRef.current;
+    if (!audio || !primeTrackId) {
+      return;
+    }
+    if (
+      !shouldPrimeMaxAudioSource({
+        playbackMode: session.playbackMode,
+        hasTrack: true,
+        hasSource: hasMaxAudioElementSource(audio),
+        isPreparing,
+        hasError: hasPrimeError,
+        intendedPlaying: intendedPlayingRef.current,
+        alreadyAttempted: attempted.has(primeTrackId),
+      })
+    ) {
+      return;
+    }
+    attempted.add(primeTrackId);
+    const generation = generationRef.current;
+    const controller = new AbortController();
+    let settled = false;
+    void fetchAudioRef
+      .current(primeTrackId, controller.signal)
+      .then((result) => {
+        settled = true;
+        if (!result.ok) {
+          return; // The press path signs again and reports the reason.
+        }
+        if (
+          controller.signal.aborted ||
+          isStaleMaxAudioRequest(generation, generationRef.current) ||
+          hasMaxAudioElementSource(audio) ||
+          intendedPlayingRef.current
+        ) {
+          if (result.objectUrl && shouldRevokeMaxAudioObjectUrl(result.url)) {
+            URL.revokeObjectURL(result.url);
+          }
+          return;
+        }
+        currentTrackIdRef.current = primeTrackId;
+        primedRef.current = { trackId: primeTrackId, at: Date.now() };
+        audio.src = result.url; // preload="none": the file is fetched on play()
+      })
+      .catch(() => {
+        settled = true;
+      });
+    return () => {
+      controller.abort();
+      if (!settled) {
+        // Cancelled before it finished (not by a press): allow one more try.
+        attempted.delete(primeTrackId);
+      }
+    };
+  }, [hasPrimeError, isPreparing, primeTrackId, session.playbackMode]);
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) {
@@ -412,6 +500,7 @@ export function useMaxAudioPlayback({
       setIsPlaying(true);
     };
     const onPlaying = () => {
+      primedRef.current = null;
       setIsPlaying(true);
       hadPlayingRef.current = true;
       if (shouldResetMaxRecoveryCycle("playing")) {
