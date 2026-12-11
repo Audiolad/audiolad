@@ -9,6 +9,7 @@ import {
   decideMaxSignedUrlRecovery,
   describeMaxPlayRejection,
   hasMaxAudioElementSource,
+  isMaxPlayInterruption,
   isStaleMaxAudioRequest,
   maxPlayRejectionUserMessage,
   maxTrackSwitchVisibleReset,
@@ -279,7 +280,15 @@ export function useMaxAudioPlayback({
 
   const startDirectPlay = useCallback((audio: HTMLAudioElement) => {
     setError(null);
+    const generation = generationRef.current;
     void audio.play().catch((playError: unknown) => {
+      if (
+        isMaxPlayInterruption(playError) ||
+        isStaleMaxAudioRequest(generation, generationRef.current)
+      ) {
+        // A pause or a track switch interrupted this play(); the newer action owns the state.
+        return;
+      }
       reportPlayRejection(playError, "resume");
       setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
       setIsPlaying(false);

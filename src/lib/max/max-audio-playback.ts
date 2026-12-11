@@ -493,6 +493,16 @@ export function decideMaxPrimedPress(input: {
   return "stale";
 }
 
+/** play() interrupted by a later pause(), load() or source change is not a failure. */
+export function isMaxPlayInterruption(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      "name" in error &&
+      (error as { name: unknown }).name === "AbortError",
+  );
+}
+
 export const MAX_PLAY_BLOCKED_ERROR = "Нажмите «Слушать» ещё раз.";
 
 /** A browser that still blocks play() asks for one more tap; the source stays set. */

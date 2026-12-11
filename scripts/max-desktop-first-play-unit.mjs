@@ -9,6 +9,7 @@ import {
   describeMaxPlayRejection,
   hasMaxAudioElementSource,
   decideMaxPrimedPress,
+  isMaxPlayInterruption,
   isMaxPrimedSourceFresh,
   maxPlayRejectionUserMessage,
   shouldPrimeMaxAudioSource,
@@ -206,6 +207,15 @@ assert.equal(maxPlayRejectionUserMessage("boom", "fallback"), "fallback");
 assert.equal(maxPlayRejectionUserMessage(null, "fallback"), "fallback");
 assert.doesNotMatch(MAX_PLAY_BLOCKED_ERROR, /—/);
 
+{
+  const abort = new Error("interrupted");
+  abort.name = "AbortError";
+  assert.equal(isMaxPlayInterruption(abort), true);
+  assert.equal(isMaxPlayInterruption(notAllowedForMessage()), false);
+  assert.equal(isMaxPlayInterruption(null), false);
+  assert.equal(isMaxPlayInterruption("AbortError"), false);
+}
+
 function notAllowedForMessage() {
   const error = new Error("x");
   error.name = "NotAllowedError";
@@ -265,6 +275,13 @@ assert.match(hook, /shouldPrimeMaxAudioSource\(/);
 assert.match(hook, /primedRef\.current = \{ trackId: primeTrackId, at: Date\.now\(\) \}/);
 assert.match(playFn, /decideMaxPrimedPress\(/);
 assert.match(playFn, /startDirectPlay\(audio\)/);
+const directFn = hook.slice(hook.indexOf("const startDirectPlay = useCallback"), hook.indexOf("const play = useCallback"));
+assert.match(directFn, /isMaxPlayInterruption\(playError\)/);
+assert.match(directFn, /isStaleMaxAudioRequest\(generation, generationRef\.current\)/);
+assert.ok(
+  directFn.indexOf("isMaxPlayInterruption(playError)") < directFn.indexOf("reportPlayRejection(playError"),
+  "an interrupted play() is ignored before any error state is set",
+);
 assert.ok(
   playFn.indexOf("if (hasSource && audio)") < playFn.indexOf("unlockMaxAudioElementInGesture(audio)"),
   "a primed source is played directly, without the unlock path",
