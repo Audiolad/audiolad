@@ -203,4 +203,8 @@ assert.match(directFn, /pauseEpochRef\.current \+= 1;[\s\S]*stopRequests\(\)/);
 // Recovery keeps the listener position.
 assert.match(hook, /await applySource\(\{ url, resumeAt, shouldPlay: true, generation, trackId, objectUrl \}\)/);
 
+
+assert.match(hook, /Math\.max\(stallResumeRef\.current, nowAt\)/);
+assert.ok((hook.match(/stallResumeRef\.current = 0;/g) ?? []).length >= 3);
+
 console.log("max-playback-stall-unit: ok");

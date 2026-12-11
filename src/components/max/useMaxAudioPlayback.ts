@@ -132,6 +132,7 @@ export function useMaxAudioPlayback({
   const stallTokenRef = useRef(0);
   const pauseEpochRef = useRef(0);
   const sourceEpochRef = useRef(0);
+  const stallResumeRef = useRef(0);
   const clearStallTimer = useCallback((token?: number | null) => {
     if (token === null || (token !== undefined && token !== stallTokenRef.current)) {
       return;
@@ -198,6 +199,7 @@ export function useMaxAudioPlayback({
   const invalidatePlayback = useCallback(() => {
     clearStallTimer();
     stallAttemptRef.current = 0;
+    stallResumeRef.current = 0;
     stopRequests();
     generationRef.current += 1;
     clearSeekRestore();
@@ -301,6 +303,7 @@ export function useMaxAudioPlayback({
       clearSeekRestore();
       clearStallTimer();
       stallAttemptRef.current = 0;
+      stallResumeRef.current = 0;
       primedRef.current = null;
       generationRef.current += 1;
       const generation = generationRef.current;
@@ -361,6 +364,7 @@ export function useMaxAudioPlayback({
     setError(null);
     const generation = generationRef.current;
     stallAttemptRef.current = 0;
+    stallResumeRef.current = 0;
     traceEvent("press");
     // A new press owns playback: cancel any recovery still signing or downloading.
     pauseEpochRef.current += 1;
@@ -574,8 +578,11 @@ export function useMaxAudioPlayback({
       }
 
       // Keep the listener's position: a resume that buffers slowly is not a restart.
-      const resumeAt =
+      // A replacement source that stalls before metadata reports 0, so keep the first reading.
+      const nowAt =
         Number.isFinite(audio.currentTime) && audio.currentTime > 0 ? audio.currentTime : 0;
+      const resumeAt = Math.max(stallResumeRef.current, nowAt);
+      stallResumeRef.current = resumeAt;
       const attempt = stallAttemptRef.current;
       const action = decideMaxStallRecovery(attempt);
       traceEvent("stall");
@@ -778,6 +785,7 @@ export function useMaxAudioPlayback({
     const onPlaying = () => {
       clearStallTimer();
       stallAttemptRef.current = 0;
+      stallResumeRef.current = 0;
       primedRef.current = null;
       setIsPlaying(true);
       hadPlayingRef.current = true;
