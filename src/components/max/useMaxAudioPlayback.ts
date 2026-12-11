@@ -630,6 +630,7 @@ export function useMaxAudioPlayback({
         deadline = null;
       };
       const ownsRecovery = () =>
+        !dataSeenRef.current &&
         !isStaleMaxAudioRequest(generation, generationRef.current) &&
         pauseEpochRef.current === pauseEpoch &&
         intendedPlayingRef.current &&

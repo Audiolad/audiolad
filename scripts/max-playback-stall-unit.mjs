@@ -217,4 +217,7 @@ assert.ok(sanitizeMaxPlaybackDiag({
   events: ["press@0", "loadeddata@5", "seeking@6"],
 }));
 
+
+assert.match(hook, /const ownsRecovery = \(\) =>\s*!dataSeenRef\.current &&/);
+
 console.log("max-playback-stall-unit: ok");
