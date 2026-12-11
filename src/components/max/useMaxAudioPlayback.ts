@@ -573,6 +573,9 @@ export function useMaxAudioPlayback({
         return;
       }
 
+      // Keep the listener's position: a resume that buffers slowly is not a restart.
+      const resumeAt =
+        Number.isFinite(audio.currentTime) && audio.currentTime > 0 ? audio.currentTime : 0;
       const attempt = stallAttemptRef.current;
       const action = decideMaxStallRecovery(attempt);
       traceEvent("stall");
@@ -681,7 +684,7 @@ export function useMaxAudioPlayback({
 
       primedRef.current = null;
       clearCurrentMediaSource();
-      await applySource({ url, resumeAt: 0, shouldPlay: true, generation, trackId, objectUrl });
+      await applySource({ url, resumeAt, shouldPlay: true, generation, trackId, objectUrl });
     },
     [applySource, clearCurrentMediaSource, failStalledPlayback, session.playbackMode, stopRequests, traceEvent],
   );

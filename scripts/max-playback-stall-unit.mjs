@@ -199,4 +199,8 @@ assert.match(failFn, /revokeObjectUrl\(\)/);
 const directFn = hook.slice(hook.indexOf("const startDirectPlay = useCallback"), hook.indexOf("const play = useCallback"));
 assert.match(directFn, /pauseEpochRef\.current \+= 1;[\s\S]*stopRequests\(\)/);
 
+
+// Recovery keeps the listener position.
+assert.match(hook, /await applySource\(\{ url, resumeAt, shouldPlay: true, generation, trackId, objectUrl \}\)/);
+
 console.log("max-playback-stall-unit: ok");
