@@ -617,10 +617,7 @@ export function useMaxAudioPlayback({
       const ownsRecovery = () =>
         !isStaleMaxAudioRequest(generation, generationRef.current) &&
         pauseEpochRef.current === pauseEpoch &&
-        intendedPlayingRef.current;
-      const isLive = () =>
-        !controller.signal.aborted &&
-        ownsRecovery() &&
+        intendedPlayingRef.current &&
         // The original element may have started while we were signing or downloading.
         isMaxPlaybackStalled({
           hasSource: hasMaxAudioElementSource(audio),
@@ -629,6 +626,7 @@ export function useMaxAudioPlayback({
           hasError: audio.error !== null,
           readyState: audio.readyState,
         });
+      const isLive = () => !controller.signal.aborted && ownsRecovery();
 
       armDeadline(MAX_STALL_SIGN_TIMEOUT_MS);
       const result = await fetchAudioRef.current(trackId, controller.signal, diag).catch(

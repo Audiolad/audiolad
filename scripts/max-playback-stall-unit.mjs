@@ -186,7 +186,7 @@ function onPauseSlice() {
 }
 assert.match(hook, /sourceEpochRef\.current !== sourceEpoch/);
 assert.match(hook, /clearCurrentMediaSource = useCallback\(\(\) => \{[\s\S]{0,260}sourceEpochRef\.current \+= 1/);
-const liveFn = hook.slice(hook.indexOf("const isLive = "), hook.indexOf("const result = await fetchAudioRef"));
+const liveFn = hook.slice(hook.indexOf("const ownsRecovery = "), hook.indexOf("const result = await fetchAudioRef"));
 assert.match(liveFn, /isMaxPlaybackStalled\(/);
 
 
