@@ -468,6 +468,31 @@ export function isMaxPrimedSourceFresh(primedAtMs: number, nowMs: number): boole
   return nowMs - primedAtMs < MAX_PRIMED_SOURCE_MAX_AGE_MS;
 }
 
+/**
+ * What a press does with a URL primed before the first press.
+ * - "direct": the element holds a fresh URL for this track; call play() in the click.
+ * - "stale": the URL is old or belongs to another track; drop it and sign again.
+ * - "none": nothing was primed.
+ */
+export function decideMaxPrimedPress(input: {
+  primed: { trackId: string; at: number } | null;
+  targetTrackId: string | null;
+  hasSource: boolean;
+  nowMs: number;
+}): "direct" | "stale" | "none" {
+  if (!input.primed || !input.hasSource) {
+    return "none";
+  }
+  if (
+    input.targetTrackId !== null &&
+    input.primed.trackId === input.targetTrackId &&
+    isMaxPrimedSourceFresh(input.primed.at, input.nowMs)
+  ) {
+    return "direct";
+  }
+  return "stale";
+}
+
 export const MAX_PLAY_BLOCKED_ERROR = "Нажмите «Слушать» ещё раз.";
 
 /** A browser that still blocks play() asks for one more tap; the source stays set. */

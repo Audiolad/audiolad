@@ -8,6 +8,7 @@ import {
   coarseMaxClient,
   describeMaxPlayRejection,
   hasMaxAudioElementSource,
+  decideMaxPrimedPress,
   isMaxPrimedSourceFresh,
   maxPlayRejectionUserMessage,
   shouldPrimeMaxAudioSource,
@@ -187,6 +188,18 @@ assert.equal(isMaxPrimedSourceFresh(1_000, 1_000 + MAX_PRIMED_SOURCE_MAX_AGE_MS 
 assert.equal(isMaxPrimedSourceFresh(1_000, 1_000 + MAX_PRIMED_SOURCE_MAX_AGE_MS), false);
 assert.ok(MAX_PRIMED_SOURCE_MAX_AGE_MS < 60 * 60 * 1000, "re-sign before the one-hour URL TTL");
 
+{
+  const now = 5_000_000;
+  const fresh = { trackId: "t1", at: now - 1_000 };
+  const old = { trackId: "t1", at: now - MAX_PRIMED_SOURCE_MAX_AGE_MS - 1 };
+  assert.equal(decideMaxPrimedPress({ primed: null, targetTrackId: "t1", hasSource: false, nowMs: now }), "none");
+  assert.equal(decideMaxPrimedPress({ primed: fresh, targetTrackId: "t1", hasSource: false, nowMs: now }), "none");
+  assert.equal(decideMaxPrimedPress({ primed: fresh, targetTrackId: "t1", hasSource: true, nowMs: now }), "direct");
+  assert.equal(decideMaxPrimedPress({ primed: old, targetTrackId: "t1", hasSource: true, nowMs: now }), "stale");
+  assert.equal(decideMaxPrimedPress({ primed: fresh, targetTrackId: "t2", hasSource: true, nowMs: now }), "stale");
+  assert.equal(decideMaxPrimedPress({ primed: fresh, targetTrackId: null, hasSource: true, nowMs: now }), "stale");
+}
+
 assert.equal(maxPlayRejectionUserMessage(notAllowedForMessage(), "fallback"), MAX_PLAY_BLOCKED_ERROR);
 assert.equal(maxPlayRejectionUserMessage(new Error("x"), "fallback"), "fallback");
 assert.equal(maxPlayRejectionUserMessage("boom", "fallback"), "fallback");
@@ -250,12 +263,18 @@ assert.equal((hook.match(/maxPlayRejectionUserMessage\(playError, PLAY_START_ERR
 // Priming wiring: sign ahead, play() directly in the click, drop stale or never-played URLs.
 assert.match(hook, /shouldPrimeMaxAudioSource\(/);
 assert.match(hook, /primedRef\.current = \{ trackId: primeTrackId, at: Date\.now\(\) \}/);
-assert.match(playFn, /isMaxPrimedSourceFresh\(primed\.at, Date\.now\(\)\)/);
+assert.match(playFn, /decideMaxPrimedPress\(/);
+assert.match(playFn, /startDirectPlay\(audio\)/);
 assert.ok(
   playFn.indexOf("if (hasSource && audio)") < playFn.indexOf("unlockMaxAudioElementInGesture(audio)"),
   "a primed source is played directly, without the unlock path",
 );
 assert.match(selectFn, /primedRef\.current = null;\s*clearCurrentMediaSource\(\);/);
+assert.ok(
+  selectFn.indexOf('primedPress === "direct"') > -1 &&
+    selectFn.indexOf("startDirectPlay(audio)") < selectFn.indexOf("unlockMaxAudioElementInGesture(audio)"),
+  "a press on the primed track plays directly instead of discarding the URL",
+);
 assert.match(onPlayingFnOf(hook), /primedRef\.current = null/);
 function onPlayingFnOf(source) {
   return source.slice(source.indexOf("const onPlaying = "), source.indexOf("const onPause = "));

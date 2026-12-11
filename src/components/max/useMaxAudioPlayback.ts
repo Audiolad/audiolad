@@ -5,10 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   captureMaxRecoveryPosition,
   clampMaxSeek,
+  decideMaxPrimedPress,
   decideMaxSignedUrlRecovery,
   describeMaxPlayRejection,
   hasMaxAudioElementSource,
-  isMaxPrimedSourceFresh,
   isStaleMaxAudioRequest,
   maxPlayRejectionUserMessage,
   maxTrackSwitchVisibleReset,
@@ -277,11 +277,27 @@ export function useMaxAudioPlayback({
     [applySource, clearCurrentMediaSource, clearSeekRestore, fetchAudio, session.playbackMode, stopRequests, tracks],
   );
 
+  const startDirectPlay = useCallback((audio: HTMLAudioElement) => {
+    setError(null);
+    void audio.play().catch((playError: unknown) => {
+      reportPlayRejection(playError, "resume");
+      setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
+      setIsPlaying(false);
+    });
+  }, []);
+
   const play = useCallback(() => {
     const audio = audioRef.current;
     let hasSource = audio ? hasMaxAudioElementSource(audio) : false;
-    const primed = primedRef.current;
-    if (audio && hasSource && primed && !isMaxPrimedSourceFresh(primed.at, Date.now())) {
+    if (
+      audio &&
+      decideMaxPrimedPress({
+        primed: primedRef.current,
+        targetTrackId: currentTrackIdRef.current,
+        hasSource,
+        nowMs: Date.now(),
+      }) === "stale"
+    ) {
       // A signed URL put on the element long ago may be expired: sign it again.
       primedRef.current = null;
       clearCurrentMediaSource();
@@ -309,12 +325,7 @@ export function useMaxAudioPlayback({
     intendedPlayingRef.current = true;
     if (hasSource && audio) {
       // Includes the primed first press: play() runs directly inside the click.
-      setError(null);
-      void audio.play().catch((playError: unknown) => {
-        reportPlayRejection(playError, "resume");
-        setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
-        setIsPlaying(false);
-      });
+      startDirectPlay(audio);
       return;
     }
     if (
@@ -331,7 +342,7 @@ export function useMaxAudioPlayback({
       unlockMaxAudioElementInGesture(audio);
     }
     void loadTrack(trackIndex, true);
-  }, [clearCurrentMediaSource, isPreparing, loadTrack, previewEnded, session.playbackMode, trackIndex]);
+  }, [clearCurrentMediaSource, isPreparing, loadTrack, previewEnded, session.playbackMode, startDirectPlay, trackIndex]);
 
   const pause = useCallback(() => {
     intendedPlayingRef.current = false;
@@ -387,8 +398,19 @@ export function useMaxAudioPlayback({
       intendedPlayingRef.current = true;
       const audio = audioRef.current;
       if (audio) {
-        if (primedRef.current) {
-          // Never-played primed URL: drop it so the unlock below runs on an empty element.
+        const primedPress = decideMaxPrimedPress({
+          primed: primedRef.current,
+          targetTrackId: tracks[index]?.trackId ?? null,
+          hasSource: hasMaxAudioElementSource(audio),
+          nowMs: Date.now(),
+        });
+        if (primedPress === "direct") {
+          // The track row of the primed track: play it straight inside the click.
+          startDirectPlay(audio);
+          return;
+        }
+        if (primedPress === "stale") {
+          // Never-played primed URL of another track: drop it so the unlock runs on an empty element.
           primedRef.current = null;
           clearCurrentMediaSource();
         }
@@ -396,7 +418,7 @@ export function useMaxAudioPlayback({
       }
       void loadTrack(index, true);
     },
-    [clearCurrentMediaSource, loadTrack, tracks.length],
+    [clearCurrentMediaSource, loadTrack, startDirectPlay, tracks],
   );
 
   const nextTrack = useCallback(() => {
