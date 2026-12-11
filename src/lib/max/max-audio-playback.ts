@@ -433,3 +433,84 @@ export function describeMaxPlayRejection(
   const errorName = /^[A-Za-z]{1,40}$/.test(rawName) ? rawName : "unknown";
   return { errorName, client: coarseMaxClient(userAgent), stage };
 }
+
+/** Signed storage URLs live one hour; re-sign a primed URL well before that. */
+export const MAX_PRIMED_SOURCE_MAX_AGE_MS = 45 * 60 * 1000;
+
+/**
+ * Desktop MAX can reject a play() that runs after an async signed-URL fetch.
+ * For full listening the hook therefore signs the current track as soon as the
+ * player is ready and puts the URL on the element (preload="none": no bytes are
+ * downloaded). The first press then calls play() directly inside the click.
+ * Previews are blob clips and keep the on-press path.
+ */
+export function shouldPrimeMaxAudioSource(input: {
+  playbackMode: string;
+  hasTrack: boolean;
+  hasSource: boolean;
+  isPreparing: boolean;
+  hasError: boolean;
+  intendedPlaying: boolean;
+  alreadyAttempted: boolean;
+}): boolean {
+  return (
+    input.playbackMode === "full" &&
+    input.hasTrack &&
+    !input.hasSource &&
+    !input.isPreparing &&
+    !input.hasError &&
+    !input.intendedPlaying &&
+    !input.alreadyAttempted
+  );
+}
+
+export function isMaxPrimedSourceFresh(primedAtMs: number, nowMs: number): boolean {
+  return nowMs - primedAtMs < MAX_PRIMED_SOURCE_MAX_AGE_MS;
+}
+
+/**
+ * What a press does with a URL primed before the first press.
+ * - "direct": the element holds a fresh URL for this track; call play() in the click.
+ * - "stale": the URL is old or belongs to another track; drop it and sign again.
+ * - "none": nothing was primed.
+ */
+export function decideMaxPrimedPress(input: {
+  primed: { trackId: string; at: number } | null;
+  targetTrackId: string | null;
+  hasSource: boolean;
+  nowMs: number;
+}): "direct" | "stale" | "none" {
+  if (!input.primed || !input.hasSource) {
+    return "none";
+  }
+  if (
+    input.targetTrackId !== null &&
+    input.primed.trackId === input.targetTrackId &&
+    isMaxPrimedSourceFresh(input.primed.at, input.nowMs)
+  ) {
+    return "direct";
+  }
+  return "stale";
+}
+
+/** play() interrupted by a later pause(), load() or source change is not a failure. */
+export function isMaxPlayInterruption(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      "name" in error &&
+      (error as { name: unknown }).name === "AbortError",
+  );
+}
+
+export const MAX_PLAY_BLOCKED_ERROR = "Нажмите «Слушать» ещё раз.";
+
+/** A browser that still blocks play() asks for one more tap; the source stays set. */
+export function maxPlayRejectionUserMessage(error: unknown, fallback: string): string {
+  const name =
+    error && typeof error === "object" && "name" in error
+      ? String((error as { name: unknown }).name)
+      : "";
+  return name === "NotAllowedError" ? MAX_PLAY_BLOCKED_ERROR : fallback;
+}
+
