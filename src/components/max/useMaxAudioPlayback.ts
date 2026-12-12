@@ -33,6 +33,7 @@ import {
   unlockMaxAudioElementInGesture,
 } from "@/lib/max/max-audio-playback";
 import {
+  MAX_MID_PLAY_STALL_MS,
   MAX_PLAY_STALL_MS,
   MAX_STALL_ATTEMPT_AFTER_FAIL,
   MAX_STALL_BLOB_MAX_BYTES,
@@ -41,6 +42,7 @@ import {
   readMaxResponseBounded,
   buildMaxPlaybackDiag,
   decideMaxStallRecovery,
+  isMaxMidPlaybackStalled,
   isMaxPlaybackStalled,
   maxStallAttemptOnLoad,
   pushMaxTraceEvent,
@@ -75,6 +77,16 @@ function playbackErrorMessage(reason: string): string {
 }
 
 const PLAY_START_ERROR = "Не удалось начать воспроизведение.";
+
+/**
+ * The primed source carries preload="metadata". Real playback must buffer ahead:
+ * desktop MAX otherwise plays only the bytes of the metadata range (~3 s) and stops.
+ */
+function ensureMaxFullPreload(audio: HTMLAudioElement) {
+  if (audio.preload !== "auto") {
+    audio.preload = "auto";
+  }
+}
 
 function reportPlayRejection(error: unknown, stage: string) {
   const diagnostic = describeMaxPlayRejection(
@@ -139,6 +151,29 @@ export function useMaxAudioPlayback({
   const sourceEpochRef = useRef(0);
   const stallResumeRef = useRef(0);
   const dataSeenRef = useRef(false);
+  // Mid-playback stall: the element played in this cycle, then waits with no progress.
+  const midStallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const playingInCycleRef = useRef(false);
+  const playingEpochRef = useRef(0);
+  const midStallBlobTrackRef = useRef<string | null>(null);
+  // A user seek owns the position: a mid-playback recovery still in flight must not undo it.
+  const userSeekEpochRef = useRef(0);
+  // One owning mid-playback recovery at a time: buffering events during a slow download
+  // must not start (and abort) another one.
+  const midRecoveryTokenRef = useRef(0);
+  const midRecoveryActiveRef = useRef<number | null>(null);
+  const clearMidStallTimer = useCallback(() => {
+    if (midStallTimerRef.current !== null) {
+      clearTimeout(midStallTimerRef.current);
+      midStallTimerRef.current = null;
+    }
+    // Every caller is a new owner of playback (press, pause, seek, playing, another
+    // track, stop): a recovery still in flight no longer blocks a new watch.
+    midRecoveryActiveRef.current = null;
+  }, []);
+  const onMidStallRef = useRef<(generation: number, epoch: number, armedAt: number) => void>(
+    () => {},
+  );
   // Position restore after a new source is our own seek, not a sign of life.
   const restoreSeekRef = useRef<number | null>(null);
   const clearStallTimer = useCallback((token?: number | null) => {
@@ -207,6 +242,9 @@ export function useMaxAudioPlayback({
 
   const invalidatePlayback = useCallback(() => {
     clearStallTimer();
+    clearMidStallTimer();
+    playingInCycleRef.current = false;
+    midStallBlobTrackRef.current = null;
     stallAttemptRef.current = 0;
     stallTrackRef.current = null;
     stallFailedResumeRef.current = null;
@@ -224,7 +262,7 @@ export function useMaxAudioPlayback({
     setDuration(0);
     setPreviewEnded(false);
     setCompleted(false);
-  }, [clearCurrentMediaSource, clearSeekRestore, clearStallTimer, revokeObjectUrl, stopRequests]);
+  }, [clearCurrentMediaSource, clearMidStallTimer, clearSeekRestore, clearStallTimer, revokeObjectUrl, stopRequests]);
 
   const applySource = useCallback(
     async (input: {
@@ -246,6 +284,9 @@ export function useMaxAudioPlayback({
       }
       if (input.objectUrl) {
         objectUrlRef.current = input.url;
+      }
+      if (input.shouldPlay || intendedPlayingRef.current) {
+        ensureMaxFullPreload(audio);
       }
       audio.src = input.url;
       audio.load();
@@ -283,6 +324,9 @@ export function useMaxAudioPlayback({
       if (shouldPlayNow) {
         sourceEpochRef.current += 1;
         const sourceEpoch = sourceEpochRef.current;
+        playingInCycleRef.current = false;
+        clearMidStallTimer();
+        ensureMaxFullPreload(audio);
         const stallToken = armStallWatchdog(input.generation);
         try {
           await audio.play();
@@ -302,7 +346,7 @@ export function useMaxAudioPlayback({
         }
       }
     },
-    [armStallWatchdog, clearSeekRestore, clearStallTimer, revokeObjectUrl],
+    [armStallWatchdog, clearMidStallTimer, clearSeekRestore, clearStallTimer, revokeObjectUrl],
   );
 
   const loadTrack = useCallback(
@@ -315,6 +359,11 @@ export function useMaxAudioPlayback({
       stopRequests();
       clearSeekRestore();
       clearStallTimer();
+      clearMidStallTimer();
+      playingInCycleRef.current = false;
+      if (midStallBlobTrackRef.current !== track.trackId) {
+        midStallBlobTrackRef.current = null;
+      }
       // Same track after a stall keeps escalating; another track starts over.
       stallAttemptRef.current = maxStallAttemptOnLoad({
         ladderTrackId: stallTrackRef.current,
@@ -379,7 +428,7 @@ export function useMaxAudioPlayback({
         objectUrl: result.objectUrl,
       });
     },
-    [applySource, clearCurrentMediaSource, clearSeekRestore, clearStallTimer, fetchAudio, session.playbackMode, stopRequests, tracks],
+    [applySource, clearCurrentMediaSource, clearMidStallTimer, clearSeekRestore, clearStallTimer, fetchAudio, session.playbackMode, stopRequests, tracks],
   );
 
   const startDirectPlay = useCallback((audio: HTMLAudioElement) => {
@@ -403,6 +452,9 @@ export function useMaxAudioPlayback({
     stopRequests();
     sourceEpochRef.current += 1;
     const sourceEpoch = sourceEpochRef.current;
+    playingInCycleRef.current = false;
+    clearMidStallTimer();
+    ensureMaxFullPreload(audio);
     const stallToken = armStallWatchdog(generation);
     void audio.play().catch((playError: unknown) => {
       clearStallTimer(stallToken);
@@ -418,7 +470,7 @@ export function useMaxAudioPlayback({
       setError(maxPlayRejectionUserMessage(playError, PLAY_START_ERROR));
       setIsPlaying(false);
     });
-  }, [armStallWatchdog, clearStallTimer, stopRequests, traceEvent]);
+  }, [armStallWatchdog, clearMidStallTimer, clearStallTimer, stopRequests, traceEvent]);
 
   const play = useCallback(() => {
     const audio = audioRef.current;
@@ -485,10 +537,11 @@ export function useMaxAudioPlayback({
   const pause = useCallback(() => {
     pauseEpochRef.current += 1;
     clearStallTimer();
+    clearMidStallTimer();
     intendedPlayingRef.current = false;
     audioRef.current?.pause();
     setIsPlaying(false);
-  }, [clearStallTimer]);
+  }, [clearMidStallTimer, clearStallTimer]);
 
   const seek = useCallback((nextTime: number) => {
     const audio = audioRef.current;
@@ -508,8 +561,11 @@ export function useMaxAudioPlayback({
       setPreviewEnded(false);
     }
     restoreSeekRef.current = null;
+    clearSeekRestore(); // the user's position wins over a pending restore of a new source
+    clearMidStallTimer();
+    userSeekEpochRef.current += 1;
     audio.currentTime = next;
-  }, [duration, previewEnded]);
+  }, [clearMidStallTimer, clearSeekRestore, duration, previewEnded]);
 
   const skipBy = useCallback((delta: number) => {
     const audio = audioRef.current;
@@ -529,8 +585,11 @@ export function useMaxAudioPlayback({
       setPreviewEnded(false);
     }
     restoreSeekRef.current = null;
+    clearSeekRestore(); // the user's position wins over a pending restore of a new source
+    clearMidStallTimer();
+    userSeekEpochRef.current += 1;
     audio.currentTime = next;
-  }, [duration, previewEnded]);
+  }, [clearMidStallTimer, clearSeekRestore, duration, previewEnded]);
 
   const selectTrack = useCallback(
     (index: number) => {
@@ -587,6 +646,7 @@ export function useMaxAudioPlayback({
 
   const failStalledPlayback = useCallback(() => {
     clearStallTimer();
+    clearMidStallTimer();
     const failedTrackId = currentTrackIdRef.current;
     const failedAt = stallResumeRef.current;
     stallFailedResumeRef.current =
@@ -601,7 +661,7 @@ export function useMaxAudioPlayback({
     setIsPlaying(false);
     setIsPreparing(false);
     setError(PLAY_START_ERROR);
-  }, [clearCurrentMediaSource, clearStallTimer, revokeObjectUrl]);
+  }, [clearCurrentMediaSource, clearMidStallTimer, clearStallTimer, revokeObjectUrl]);
 
   const recoverStalledPlayback = useCallback(
     async (generation: number) => {
@@ -745,11 +805,169 @@ export function useMaxAudioPlayback({
     [applySource, clearCurrentMediaSource, failStalledPlayback, session.playbackMode, stopRequests, traceEvent],
   );
 
+  // Playback started, then sat in "waiting" with no progress (desktop MAX stops
+  // after the first ~3 s): download the whole file and resume at the same spot.
+  const recoverMidPlaybackStall = useCallback(
+    async (generation: number, epoch: number, armedAt: number) => {
+      const audio = audioRef.current;
+      const trackId = currentTrackIdRef.current;
+      if (
+        !audio ||
+        !trackId ||
+        session.playbackMode !== "full" ||
+        isStaleMaxAudioRequest(generation, generationRef.current) ||
+        playingEpochRef.current !== epoch
+      ) {
+        return;
+      }
+      if (
+        !isMaxMidPlaybackStalled({
+          intendedPlaying: intendedPlayingRef.current,
+          paused: audio.paused,
+          hasError: audio.error !== null,
+          readyState: audio.readyState,
+          armedAt,
+          currentTime: audio.currentTime,
+        })
+      ) {
+        return;
+      }
+      const resumeAt =
+        Number.isFinite(audio.currentTime) && audio.currentTime > 0 ? audio.currentTime : 0;
+      stallResumeRef.current = resumeAt;
+      traceEvent("stall");
+      if (objectUrlRef.current !== null || midStallBlobTrackRef.current === trackId) {
+        // Even the downloaded file stalls: stop with the clear error; the next press resumes here.
+        reportPlayRejection({ name: "Stall" }, "stall_mid_failed");
+        failStalledPlayback();
+        return;
+      }
+      const diag = buildMaxPlaybackDiag({
+        stage: "stall_mid_blob",
+        attempt: 0,
+        readyState: audio.readyState,
+        networkState: audio.networkState,
+        paused: audio.paused,
+        primedAtMs: null,
+        nowMs: Date.now(),
+        visibility: typeof document === "undefined" ? null : document.visibilityState,
+        userAgent: typeof navigator === "undefined" ? null : navigator.userAgent,
+        mode: session.playbackMode,
+        events: traceRef.current,
+      });
+      reportPlayRejection({ name: "Stall" }, diag.stage);
+      midRecoveryTokenRef.current += 1;
+      const recoveryToken = midRecoveryTokenRef.current;
+      midRecoveryActiveRef.current = recoveryToken;
+      try {
+        await runMidRecovery();
+      } finally {
+        if (midRecoveryActiveRef.current === recoveryToken) {
+          midRecoveryActiveRef.current = null;
+        }
+      }
+      return;
+
+      async function runMidRecovery() {
+        if (!audio || !trackId) {
+          return;
+        }
+        stopRequests();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const pauseEpoch = pauseEpochRef.current;
+        const seekEpoch = userSeekEpochRef.current;
+        let timedOut = false;
+        let deadline: ReturnType<typeof setTimeout> | null = null;
+        const armDeadline = (ms: number) => {
+          if (deadline !== null) clearTimeout(deadline);
+          deadline = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, ms);
+        };
+        const clearDeadline = () => {
+          if (deadline !== null) clearTimeout(deadline);
+          deadline = null;
+        };
+        // A pause, a user seek, another track or the element resuming on its own wins.
+        const ownsRecovery = () =>
+          !isStaleMaxAudioRequest(generation, generationRef.current) &&
+          pauseEpochRef.current === pauseEpoch &&
+          userSeekEpochRef.current === seekEpoch &&
+          playingEpochRef.current === epoch &&
+          intendedPlayingRef.current &&
+          currentTrackIdRef.current === trackId;
+        const isLive = () => !controller.signal.aborted && ownsRecovery();
+
+        let url: string;
+        try {
+          armDeadline(MAX_STALL_SIGN_TIMEOUT_MS);
+          const result = await fetchAudioRef.current(trackId, controller.signal, diag).catch(
+            () => ({ ok: false as const, reason: "error" }),
+          );
+          clearDeadline();
+          if (!isLive()) {
+            if (result.ok && result.objectUrl && shouldRevokeMaxAudioObjectUrl(result.url)) {
+              URL.revokeObjectURL(result.url);
+            }
+            if (timedOut && ownsRecovery()) {
+              failStalledPlayback();
+            }
+            return;
+          }
+          if (!result.ok) {
+            failStalledPlayback();
+            return;
+          }
+          url = result.url;
+          if (!result.objectUrl) {
+            armDeadline(MAX_STALL_BLOB_TIMEOUT_MS);
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) {
+              throw new Error("blob_unavailable");
+            }
+            const blob = await readMaxResponseBounded(response, MAX_STALL_BLOB_MAX_BYTES);
+            clearDeadline();
+            if (!isLive()) {
+              return;
+            }
+            url = URL.createObjectURL(blob);
+          }
+        } catch {
+          clearDeadline();
+          if (isLive() || (timedOut && ownsRecovery())) {
+            failStalledPlayback();
+          }
+          return;
+        }
+        if (!isLive()) {
+          if (shouldRevokeMaxAudioObjectUrl(url)) {
+            URL.revokeObjectURL(url);
+          }
+          return;
+        }
+
+        // Only a blob that is really applied counts: a cancelled attempt may run again later.
+        midStallBlobTrackRef.current = trackId;
+        primedRef.current = null;
+        clearCurrentMediaSource();
+        await applySource({ url, resumeAt, shouldPlay: true, generation, trackId, objectUrl: true });
+      }
+    },
+    [applySource, clearCurrentMediaSource, failStalledPlayback, session.playbackMode, stopRequests, traceEvent],
+  );
+
   useEffect(() => {
     onStallRef.current = (generation) => {
       void recoverStalledPlayback(generation);
     };
   }, [recoverStalledPlayback]);
+  useEffect(() => {
+    onMidStallRef.current = (generation, epoch, armedAt) => {
+      void recoverMidPlaybackStall(generation, epoch, armedAt);
+    };
+  }, [recoverMidPlaybackStall]);
 
   // Sign the current track in advance so the first press is a plain play() in
   // the click (desktop MAX rejects a play() that follows an async fetch).
@@ -833,6 +1051,9 @@ export function useMaxAudioPlayback({
     };
     const onPlaying = () => {
       clearStallTimer();
+      clearMidStallTimer();
+      playingInCycleRef.current = true;
+      playingEpochRef.current += 1;
       stallAttemptRef.current = 0;
       stallResumeRef.current = 0;
       stallFailedResumeRef.current = null;
@@ -843,7 +1064,42 @@ export function useMaxAudioPlayback({
         recoveryAttemptedRef.current = false;
       }
     };
+    // "waiting" (the element really ran out of data) restarts the watch from the
+    // current position; a repeated "stalled" (network only) never pushes it back.
+    const armMidStall = (restart: boolean) => {
+      if (
+        session.playbackMode !== "full" ||
+        !playingInCycleRef.current ||
+        !intendedPlayingRef.current ||
+        audio.paused ||
+        midRecoveryActiveRef.current !== null ||
+        (!restart && midStallTimerRef.current !== null)
+      ) {
+        return;
+      }
+      clearMidStallTimer();
+      const generation = generationRef.current;
+      const epoch = playingEpochRef.current;
+      const armedAt = audio.currentTime;
+      midStallTimerRef.current = setTimeout(() => {
+        midStallTimerRef.current = null;
+        if (
+          generationRef.current === generation &&
+          playingEpochRef.current === epoch &&
+          intendedPlayingRef.current &&
+          !audio.paused &&
+          audio.error === null &&
+          audio.readyState < 3 &&
+          Math.abs(audio.currentTime - armedAt) >= 0.5
+        ) {
+          armMidStall(true); // it moved since then but is buffering again: watch from here
+          return;
+        }
+        onMidStallRef.current(generation, epoch, armedAt);
+      }, MAX_MID_PLAY_STALL_MS);
+    };
     const onPause = () => {
+      clearMidStallTimer();
       // The watchdog is not cleared here: a queued pause event from a recovery swap
       // must not cancel the new watchdog. pause() clears it for a user pause, and
       // isMaxPlaybackStalled ignores a paused element.
@@ -964,6 +1220,9 @@ export function useMaxAudioPlayback({
         if (name === "loadeddata" || name === "canplay" || name === "seeking") {
           dataSeenRef.current = true; // the element is alive: buffering is not a start stall
         }
+        if (name === "waiting" || name === "stalled") {
+          armMidStall(name === "waiting"); // played in this cycle, now buffering: watch for no progress
+        }
       };
       audio.addEventListener(name, handler);
       return [name, handler] as const;
@@ -992,6 +1251,7 @@ export function useMaxAudioPlayback({
   }, [
     applySource,
     clearCurrentMediaSource,
+    clearMidStallTimer,
     clearStallTimer,
     fetchAudio,
     loadTrack,

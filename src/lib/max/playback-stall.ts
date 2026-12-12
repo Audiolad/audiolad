@@ -7,6 +7,12 @@ import { coarseMaxClient } from "@/lib/max/max-audio-playback";
  * reports a small sanitized snapshot with the next signing request.
  */
 export const MAX_PLAY_STALL_MS = 8_000;
+/**
+ * Playback that started and then sits in "waiting" with no progress this long
+ * (desktop MAX plays ~3 s of the first range and never fetches more) is a stall:
+ * the whole file is downloaded as a blob and playback resumes at the same position.
+ */
+export const MAX_MID_PLAY_STALL_MS = 10_000;
 export const MAX_STALL_BLOB_MAX_BYTES = 150 * 1024 * 1024;
 
 /**
@@ -49,7 +55,7 @@ export async function readMaxResponseBounded(
 export const MAX_STALL_SIGN_TIMEOUT_MS = 10_000;
 export const MAX_STALL_BLOB_TIMEOUT_MS = 90_000;
 const TRACE_LIMIT = 16;
-const STAGES = new Set(["stall_resign", "stall_blob", "stall_failed"]);
+const STAGES = new Set(["stall_resign", "stall_blob", "stall_failed", "stall_mid_blob"]);
 const CLIENT_OS = new Set(["ios", "android", "mac", "windows", "linux", "other"]);
 const CLIENT_ENGINE = new Set(["chrome", "firefox", "safari", "other"]);
 const TRACE_NAMES = new Set([
@@ -96,6 +102,25 @@ export function isMaxPlaybackStalled(input: {
     !input.paused &&
     !input.hasError &&
     input.readyState < 2
+  );
+}
+
+/** Mid-playback stall: the element played, then buffers with no progress. */
+export function isMaxMidPlaybackStalled(input: {
+  intendedPlaying: boolean;
+  paused: boolean;
+  hasError: boolean;
+  readyState: number;
+  armedAt: number;
+  currentTime: number;
+}): boolean {
+  return (
+    input.intendedPlaying &&
+    !input.paused &&
+    !input.hasError &&
+    input.readyState < 3 &&
+    Number.isFinite(input.currentTime) &&
+    Math.abs(input.currentTime - input.armedAt) < 0.5
   );
 }
 
