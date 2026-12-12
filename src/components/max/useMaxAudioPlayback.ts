@@ -158,11 +158,18 @@ export function useMaxAudioPlayback({
   const midStallBlobTrackRef = useRef<string | null>(null);
   // A user seek owns the position: a mid-playback recovery still in flight must not undo it.
   const userSeekEpochRef = useRef(0);
+  // One owning mid-playback recovery at a time: buffering events during a slow download
+  // must not start (and abort) another one.
+  const midRecoveryTokenRef = useRef(0);
+  const midRecoveryActiveRef = useRef<number | null>(null);
   const clearMidStallTimer = useCallback(() => {
     if (midStallTimerRef.current !== null) {
       clearTimeout(midStallTimerRef.current);
       midStallTimerRef.current = null;
     }
+    // Every caller is a new owner of playback (press, pause, seek, playing, another
+    // track, stop): a recovery still in flight no longer blocks a new watch.
+    midRecoveryActiveRef.current = null;
   }, []);
   const onMidStallRef = useRef<(generation: number, epoch: number, armedAt: number) => void>(
     () => {},
@@ -849,88 +856,104 @@ export function useMaxAudioPlayback({
         events: traceRef.current,
       });
       reportPlayRejection({ name: "Stall" }, diag.stage);
-
-      stopRequests();
-      const controller = new AbortController();
-      abortRef.current = controller;
-      const pauseEpoch = pauseEpochRef.current;
-      const seekEpoch = userSeekEpochRef.current;
-      let timedOut = false;
-      let deadline: ReturnType<typeof setTimeout> | null = null;
-      const armDeadline = (ms: number) => {
-        if (deadline !== null) clearTimeout(deadline);
-        deadline = setTimeout(() => {
-          timedOut = true;
-          controller.abort();
-        }, ms);
-      };
-      const clearDeadline = () => {
-        if (deadline !== null) clearTimeout(deadline);
-        deadline = null;
-      };
-      // A pause, a user seek, another track or the element resuming on its own wins.
-      const ownsRecovery = () =>
-        !isStaleMaxAudioRequest(generation, generationRef.current) &&
-        pauseEpochRef.current === pauseEpoch &&
-        userSeekEpochRef.current === seekEpoch &&
-        playingEpochRef.current === epoch &&
-        intendedPlayingRef.current &&
-        currentTrackIdRef.current === trackId;
-      const isLive = () => !controller.signal.aborted && ownsRecovery();
-
-      let url: string;
+      midRecoveryTokenRef.current += 1;
+      const recoveryToken = midRecoveryTokenRef.current;
+      midRecoveryActiveRef.current = recoveryToken;
       try {
-        armDeadline(MAX_STALL_SIGN_TIMEOUT_MS);
-        const result = await fetchAudioRef.current(trackId, controller.signal, diag).catch(
-          () => ({ ok: false as const, reason: "error" }),
-        );
-        clearDeadline();
-        if (!isLive()) {
-          if (result.ok && result.objectUrl && shouldRevokeMaxAudioObjectUrl(result.url)) {
-            URL.revokeObjectURL(result.url);
+        await runMidRecovery();
+      } finally {
+        if (midRecoveryActiveRef.current === recoveryToken) {
+          midRecoveryActiveRef.current = null;
+        }
+      }
+      return;
+
+      async function runMidRecovery() {
+        if (!audio || !trackId) {
+          return;
+        }
+        stopRequests();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const pauseEpoch = pauseEpochRef.current;
+        const seekEpoch = userSeekEpochRef.current;
+        let timedOut = false;
+        let deadline: ReturnType<typeof setTimeout> | null = null;
+        const armDeadline = (ms: number) => {
+          if (deadline !== null) clearTimeout(deadline);
+          deadline = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, ms);
+        };
+        const clearDeadline = () => {
+          if (deadline !== null) clearTimeout(deadline);
+          deadline = null;
+        };
+        // A pause, a user seek, another track or the element resuming on its own wins.
+        const ownsRecovery = () =>
+          !isStaleMaxAudioRequest(generation, generationRef.current) &&
+          pauseEpochRef.current === pauseEpoch &&
+          userSeekEpochRef.current === seekEpoch &&
+          playingEpochRef.current === epoch &&
+          intendedPlayingRef.current &&
+          currentTrackIdRef.current === trackId;
+        const isLive = () => !controller.signal.aborted && ownsRecovery();
+
+        let url: string;
+        try {
+          armDeadline(MAX_STALL_SIGN_TIMEOUT_MS);
+          const result = await fetchAudioRef.current(trackId, controller.signal, diag).catch(
+            () => ({ ok: false as const, reason: "error" }),
+          );
+          clearDeadline();
+          if (!isLive()) {
+            if (result.ok && result.objectUrl && shouldRevokeMaxAudioObjectUrl(result.url)) {
+              URL.revokeObjectURL(result.url);
+            }
+            if (timedOut && ownsRecovery()) {
+              failStalledPlayback();
+            }
+            return;
           }
-          if (timedOut && ownsRecovery()) {
+          if (!result.ok) {
+            failStalledPlayback();
+            return;
+          }
+          url = result.url;
+          if (!result.objectUrl) {
+            armDeadline(MAX_STALL_BLOB_TIMEOUT_MS);
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) {
+              throw new Error("blob_unavailable");
+            }
+            const blob = await readMaxResponseBounded(response, MAX_STALL_BLOB_MAX_BYTES);
+            clearDeadline();
+            if (!isLive()) {
+              return;
+            }
+            url = URL.createObjectURL(blob);
+          }
+        } catch {
+          clearDeadline();
+          if (isLive() || (timedOut && ownsRecovery())) {
             failStalledPlayback();
           }
           return;
         }
-        if (!result.ok) {
-          failStalledPlayback();
+        if (!isLive()) {
+          if (shouldRevokeMaxAudioObjectUrl(url)) {
+            URL.revokeObjectURL(url);
+          }
           return;
         }
-        url = result.url;
-        if (!result.objectUrl) {
-          armDeadline(MAX_STALL_BLOB_TIMEOUT_MS);
-          const response = await fetch(url, { signal: controller.signal });
-          if (!response.ok) {
-            throw new Error("blob_unavailable");
-          }
-          const blob = await readMaxResponseBounded(response, MAX_STALL_BLOB_MAX_BYTES);
-          clearDeadline();
-          if (!isLive()) {
-            return;
-          }
-          url = URL.createObjectURL(blob);
-        }
-      } catch {
-        clearDeadline();
-        if (isLive() || (timedOut && ownsRecovery())) {
-          failStalledPlayback();
-        }
-        return;
-      }
-      if (!isLive()) {
-        if (shouldRevokeMaxAudioObjectUrl(url)) {
-          URL.revokeObjectURL(url);
-        }
-        return;
-      }
 
-      // Only a blob that is really applied counts: a cancelled attempt may run again later.
-      midStallBlobTrackRef.current = trackId;
-      primedRef.current = null;
-      clearCurrentMediaSource();
-      await applySource({ url, resumeAt, shouldPlay: true, generation, trackId, objectUrl: true });
+        // Only a blob that is really applied counts: a cancelled attempt may run again later.
+        midStallBlobTrackRef.current = trackId;
+        primedRef.current = null;
+        clearCurrentMediaSource();
+        await applySource({ url, resumeAt, shouldPlay: true, generation, trackId, objectUrl: true });
+      }
     },
     [applySource, clearCurrentMediaSource, failStalledPlayback, session.playbackMode, stopRequests, traceEvent],
   );
@@ -1049,6 +1072,7 @@ export function useMaxAudioPlayback({
         !playingInCycleRef.current ||
         !intendedPlayingRef.current ||
         audio.paused ||
+        midRecoveryActiveRef.current !== null ||
         (!restart && midStallTimerRef.current !== null)
       ) {
         return;

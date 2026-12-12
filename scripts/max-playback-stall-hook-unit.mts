@@ -676,5 +676,37 @@ const midDiag = () => diagCalls().filter((c) => c.stage === "stall_mid_blob");
   timers = [];
 }
 
+// --- 10. Buffering events during a slow download do not start (and abort) another recovery ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  hangBlob = true;
+  const t = await mount();
+  t.audio.metadata(1135);
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  t.audio.tick(3);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(10_000);
+  await flush();
+  assert.equal(blobFetches.length, 1, "download started");
+  for (let i = 0; i < 10; i += 1) {
+    t.audio.emit(i % 2 ? "waiting" : "stalled");
+    await advance(5_000);
+  }
+  assert.equal(midDiag().length, 1, "no second recovery while the first one owns playback");
+  assert.equal(blobFetches.length, 1);
+  assert.equal(t.hook.error, null);
+  await advance(40_000); // the 90 s download deadline ends in the clear error, not a silent freeze
+  assert.equal(t.hook.error, MID_ERROR);
+  assert.equal(midDiag().length, 1);
+  hangBlob = false;
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+
 Date.now = realDateNow;
 console.log("max-playback-stall-hook-unit: ok");
