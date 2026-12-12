@@ -315,6 +315,35 @@ const diagCalls = () => signCalls.filter((c) => c.stage !== null);
   timers = [];
 }
 
+// --- 2b. Give up, press: metadata arrives (our position restore seeks) but no audio data ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  const t = await mount();
+  t.audio.metadata();
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  await pausePress(t.hook);
+  await act(async () => t.hook.seek(90));
+  t.audio.readyState = 1;
+  autoSign = false;
+  await press(t.hook);
+  await advance(18_000); // attempt 0 re-sign hangs, times out, give up
+  assert.equal(t.hook.error, "Не удалось начать воспроизведение.");
+  autoSign = true;
+  await press(t.hook); // signs fresh, resumes at 90
+  t.audio.metadata(); // the restore seek to 90 fires "seeking"
+  assert.equal(t.audio.currentTime, 90);
+  autoSign = false;
+  await advance(8_000);
+  const last = diagCalls().at(-1)!;
+  assert.deepEqual([last.stage, last.attempt], ["stall_blob", 1], "our own restore seek must not hide a dead start");
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+
 // --- 3. Normal playback and normal seeks never trigger recovery ---
 {
   signCalls.length = 0;

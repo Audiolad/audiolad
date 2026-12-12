@@ -139,6 +139,8 @@ export function useMaxAudioPlayback({
   const sourceEpochRef = useRef(0);
   const stallResumeRef = useRef(0);
   const dataSeenRef = useRef(false);
+  // Position restore after a new source is our own seek, not a sign of life.
+  const restoreSeekRef = useRef<number | null>(null);
   const clearStallTimer = useCallback((token?: number | null) => {
     if (token === null || (token !== undefined && token !== stallTokenRef.current)) {
       return;
@@ -259,10 +261,12 @@ export function useMaxAudioPlayback({
           ) {
             return;
           }
-          audio.currentTime = clampMaxSeek(
+          const target = clampMaxSeek(
             input.resumeAt,
             audio.duration || input.resumeAt,
           );
+          restoreSeekRef.current = target;
+          audio.currentTime = target;
           audio.removeEventListener("loadedmetadata", restore);
           if (seekRestoreRef.current === restore) {
             seekRestoreRef.current = null;
@@ -503,6 +507,7 @@ export function useMaxAudioPlayback({
     ) {
       setPreviewEnded(false);
     }
+    restoreSeekRef.current = null;
     audio.currentTime = next;
   }, [duration, previewEnded]);
 
@@ -523,6 +528,7 @@ export function useMaxAudioPlayback({
     ) {
       setPreviewEnded(false);
     }
+    restoreSeekRef.current = null;
     audio.currentTime = next;
   }, [duration, previewEnded]);
 
@@ -948,6 +954,13 @@ export function useMaxAudioPlayback({
     const traceHandlers = traceNames.map((name) => {
       const handler = () => {
         traceEvent(name);
+        if (name === "seeking") {
+          const target = restoreSeekRef.current;
+          restoreSeekRef.current = null;
+          if (target !== null && Math.abs(audio.currentTime - target) < 0.5) {
+            return; // our own position restore on a new source: not a sign of life
+          }
+        }
         if (name === "loadeddata" || name === "canplay" || name === "seeking") {
           dataSeenRef.current = true; // the element is alive: buffering is not a start stall
         }
