@@ -386,8 +386,13 @@ export function useMaxAudioPlayback({
     if (stallTrackRef.current !== currentTrackIdRef.current) {
       stallAttemptRef.current = 0;
       stallTrackRef.current = currentTrackIdRef.current;
+      stallResumeRef.current = 0;
     }
-    stallResumeRef.current = 0;
+    // A source with metadata knows the real position (a seek may have moved it);
+    // before metadata keep the pending resume position of an earlier recovery.
+    if (audio.readyState >= 1 && Number.isFinite(audio.currentTime)) {
+      stallResumeRef.current = Math.max(0, audio.currentTime);
+    }
     traceEvent("press");
     // A new press owns playback: cancel any recovery still signing or downloading.
     pauseEpochRef.current += 1;
