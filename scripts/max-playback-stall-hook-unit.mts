@@ -139,6 +139,11 @@ class FakeAudio {
       this.emit("pause");
     }
   }
+  tick(seconds: number) {
+    // Playback progress (no seek): the media clock moves on its own.
+    this.time = seconds;
+    this.emit("timeupdate");
+  }
   metadata(duration = 600) {
     this.readyState = 1;
     this.duration = duration;
@@ -157,6 +162,7 @@ class FakeAudio {
 type SignCall = { trackId: string; stage: string | null; attempt: number | null; resolve: (url: string) => void; signal: AbortSignal };
 const signCalls: SignCall[] = [];
 let autoSign = true;
+let hangBlob = false;
 let signCounter = 0;
 async function fetchAudio(trackId: string, signal: AbortSignal, diag?: { stage: string; attempt: number; events: string[] }) {
   if (diag) {
@@ -181,8 +187,13 @@ async function fetchAudio(trackId: string, signal: AbortSignal, diag?: { stage: 
   });
 }
 const blobFetches: string[] = [];
-(globalThis as unknown as { fetch: unknown }).fetch = (async (url: string) => {
+(globalThis as unknown as { fetch: unknown }).fetch = (async (url: string, init?: { signal?: AbortSignal }) => {
   blobFetches.push(url);
+  if (hangBlob) {
+    await new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    });
+  }
   return new Response(new Uint8Array(64), { headers: { "content-type": "audio/mpeg" } });
 }) as unknown;
 let blobCounter = 0;
@@ -376,6 +387,170 @@ const diagCalls = () => signCalls.filter((c) => c.stage !== null);
   await advance(30_000);
   assert.equal(diagCalls().length, 0, "no stall recovery during normal playback and seeks");
   assert.equal(t.hook.error, null);
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+
+const MID_ERROR = "Не удалось начать воспроизведение.";
+const midDiag = () => diagCalls().filter((c) => c.stage === "stall_mid_blob");
+
+// --- 4. t1741u desktop MAX: primed press plays 0:03, then waits forever ("Пауза", 0:03 / 18:54) ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  hangBlob = false;
+  const t = await mount();
+  assert.equal(t.audio.preload, "metadata", "the primed URL loads only metadata before a press");
+  t.audio.metadata(1135);
+  await press(t.hook);
+  assert.equal(t.audio.preload, "auto", "a real press buffers ahead (no metadata-only range)");
+  t.audio.startPlaying();
+  await flush();
+  t.audio.tick(3);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  t.audio.emit("stalled");
+  await advance(9_000);
+  assert.equal(diagCalls().length, 0, "a few seconds of buffering are not a stall");
+  await advance(1_000);
+  assert.deepEqual(diagCalls().map((c) => [c.stage, c.attempt]), [["stall_mid_blob", 0]]);
+  await flush();
+  assert.equal(blobFetches.length, 1, "the whole file is downloaded once (bounded)");
+  assert.match(t.audio.getAttribute("src") ?? "", /^blob:max-test-/);
+  t.audio.metadata(1135);
+  assert.equal(t.audio.currentTime, 3, "the blob resumes at 0:03");
+  t.audio.startPlaying();
+  await flush();
+  assert.equal(t.hook.isPlaying, true);
+  assert.equal(t.hook.error, null);
+  // Normal buffering on the blob that recovers is left alone.
+  t.audio.tick(20);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(4_000);
+  t.audio.startPlaying();
+  await advance(20_000);
+  assert.equal(diagCalls().length, 1);
+  // Even the downloaded file stalls: clear error, no download loop, position kept.
+  t.audio.tick(40);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(10_000);
+  assert.equal(t.hook.error, MID_ERROR);
+  assert.equal(t.hook.isPlaying, false);
+  assert.equal(diagCalls().length, 1, "no second download");
+  assert.equal(blobFetches.length, 1);
+  await press(t.hook);
+  t.audio.metadata(1135);
+  assert.equal(t.audio.currentTime, 40, "the next press resumes where it stopped");
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+
+// --- 5. Mid-playback buffering that recovers, a pause or a seek never triggers the download ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  const t = await mount();
+  t.audio.metadata(1135);
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  // Buffering 6 s, then data again.
+  t.audio.tick(30);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(6_000);
+  t.audio.startPlaying();
+  await advance(30_000);
+  // Buffering, the user pauses: nothing happens while paused.
+  t.audio.tick(60);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(3_000);
+  await pausePress(t.hook);
+  await advance(60_000);
+  // Press, then a slow start (5 s) before any "playing": not a mid-playback stall.
+  await act(async () => t.hook.seek(200));
+  t.audio.readyState = 1;
+  await press(t.hook);
+  t.audio.emit("waiting");
+  await advance(5_000);
+  // Playing, seek, data comes after 5 s.
+  t.audio.startPlaying();
+  await flush();
+  await act(async () => t.hook.seek(500));
+  t.audio.readyState = 1;
+  t.audio.emit("waiting");
+  await advance(5_000);
+  t.audio.startPlaying();
+  await advance(30_000);
+  // Buffering where the clock still moves (readyState drops but time advances) is not stuck.
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  t.audio.tick(505);
+  await advance(10_000);
+  assert.equal(midDiag().length, 0, "no mid-playback recovery during normal playback");
+  assert.equal(blobFetches.length, 0);
+  assert.equal(t.hook.error, null);
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+
+// --- 6. The element resumes on its own while the recovery signs or downloads: keep it ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = false;
+  const t = await mount();
+  signCalls.at(-1)?.resolve("https://storage.invalid/prime.mp3?sig=x");
+  await flush();
+  t.audio.metadata(1135);
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  t.audio.tick(3);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(10_000);
+  assert.equal(midDiag().length, 1);
+  const srcBefore = t.audio.getAttribute("src");
+  t.audio.startPlaying(); // the network woke up
+  await flush();
+  midDiag()[0].resolve("https://storage.invalid/late.mp3?sig=x");
+  await flush();
+  assert.equal(blobFetches.length, 0, "no download after the element resumed");
+  assert.equal(t.audio.getAttribute("src"), srcBefore, "the playing source is kept");
+  // Stall again, download hangs, the user pauses: the download is cancelled, no swap.
+  autoSign = true;
+  hangBlob = true;
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  hangBlob = true;
+  const t = await mount();
+  t.audio.metadata(1135);
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  t.audio.tick(3);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(10_000);
+  await flush();
+  assert.equal(blobFetches.length, 1, "download started");
+  const srcBefore = t.audio.getAttribute("src");
+  await pausePress(t.hook);
+  await advance(90_000);
+  assert.equal(t.audio.getAttribute("src"), srcBefore, "a pause cancels the swap");
+  assert.equal(t.hook.error, null);
+  hangBlob = false;
   await act(async () => t.root.unmount());
   timers = [];
 }

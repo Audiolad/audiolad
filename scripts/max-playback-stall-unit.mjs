@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  MAX_MID_PLAY_STALL_MS,
   MAX_PLAY_STALL_MS,
   MAX_STALL_BLOB_MAX_BYTES,
   buildMaxPlaybackDiag,
   decideMaxStallRecovery,
+  isMaxMidPlaybackStalled,
   isMaxPlaybackStalled,
   pushMaxTraceEvent,
   readMaxResponseBounded,
@@ -309,6 +311,27 @@ assert.match(hook, /const ownsRecovery = \(\) =>\s*!dataSeenRef\.current &&/);
   assert.match(onPlayingFn2, /stallFailedResumeRef\.current = null/);
   const invalidateFn2 = hook.slice(hook.indexOf("const invalidatePlayback = useCallback"), hook.indexOf("const applySource = useCallback"));
   assert.match(invalidateFn2, /stallTrackRef\.current = null/);
+}
+
+// t1741u: desktop MAX plays ~3 s of the first range, then waits forever ("Пауза", 0:03).
+{
+  assert.ok(MAX_MID_PLAY_STALL_MS >= 8_000 && MAX_MID_PLAY_STALL_MS <= 20_000);
+  const mid = { intendedPlaying: true, paused: false, hasError: false, readyState: 2, armedAt: 3, currentTime: 3.1 };
+  assert.equal(isMaxMidPlaybackStalled(mid), true);
+  assert.equal(isMaxMidPlaybackStalled({ ...mid, readyState: 1 }), true);
+  assert.equal(isMaxMidPlaybackStalled({ ...mid, readyState: 3 }), false, "future data: just buffering");
+  assert.equal(isMaxMidPlaybackStalled({ ...mid, currentTime: 6 }), false, "time moved: not stuck");
+  assert.equal(isMaxMidPlaybackStalled({ ...mid, paused: true }), false);
+  assert.equal(isMaxMidPlaybackStalled({ ...mid, intendedPlaying: false }), false);
+  assert.equal(isMaxMidPlaybackStalled({ ...mid, hasError: true }), false);
+  assert.equal(isMaxMidPlaybackStalled({ ...mid, currentTime: NaN }), false);
+  const midDiag = { ...diag, stage: "stall_mid_blob", attempt: 0, primed: false, primedAgeSec: null };
+  assert.deepEqual(sanitizeMaxPlaybackDiag(JSON.parse(JSON.stringify(midDiag))), midDiag);
+  assert.equal(sanitizeMaxPlaybackDiag({ ...midDiag, stage: "stall_mid_other" }), null);
+  // A real press buffers ahead: the primed preload="metadata" must not stay on.
+  const src = readFileSync(join(process.cwd(), "src/components/max/useMaxAudioPlayback.ts"), "utf8");
+  const direct = src.slice(src.indexOf("const startDirectPlay = useCallback"), src.indexOf("const play = useCallback"));
+  assert.ok(direct.indexOf("ensureMaxFullPreload(audio)") > -1 && direct.indexOf("ensureMaxFullPreload(audio)") < direct.indexOf("audio.play()"));
 }
 
 console.log("max-playback-stall-unit: ok");
