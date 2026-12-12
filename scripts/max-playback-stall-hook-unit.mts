@@ -592,5 +592,65 @@ const midDiag = () => diagCalls().filter((c) => c.stage === "stall_mid_blob");
   timers = [];
 }
 
+// --- 8. "stalled" while buffered audio still plays, progress, then the real freeze ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  hangBlob = false;
+  const t = await mount();
+  t.audio.metadata(1135);
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  t.audio.tick(3);
+  t.audio.emit("stalled"); // network hiccup, buffered audio keeps playing (readyState 4)
+  await advance(3_000);
+  t.audio.tick(6);
+  await advance(2_000);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting"); // now it really ran out at 0:06
+  for (let i = 0; i < 3; i += 1) {
+    await advance(3_000);
+    t.audio.emit("stalled"); // repeated "stalled" must not push the deadline back
+  }
+  assert.equal(midDiag().length, 0);
+  await advance(1_000); // 10 s after "waiting"
+  assert.equal(midDiag().length, 1, "the freeze after progress is still recovered");
+  await flush();
+  assert.equal(blobFetches.length, 1);
+  t.audio.metadata(1135);
+  assert.equal(t.audio.currentTime, 6);
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+// --- 8b. "stalled", progress, readyState drops without a "waiting" event: re-checked from there ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  const t = await mount();
+  t.audio.metadata(1135);
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  t.audio.tick(3);
+  t.audio.emit("stalled");
+  await advance(4_000);
+  t.audio.tick(7);
+  t.audio.readyState = 2;
+  await advance(6_000); // first check: it moved, so watch again from 0:07
+  assert.equal(midDiag().length, 0);
+  await advance(9_000);
+  assert.equal(midDiag().length, 0);
+  await advance(1_000);
+  assert.equal(midDiag().length, 1);
+  await flush();
+  t.audio.metadata(1135);
+  assert.equal(t.audio.currentTime, 7);
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+
 Date.now = realDateNow;
 console.log("max-playback-stall-hook-unit: ok");

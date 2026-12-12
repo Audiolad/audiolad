@@ -1039,21 +1039,36 @@ export function useMaxAudioPlayback({
         recoveryAttemptedRef.current = false;
       }
     };
-    const armMidStall = () => {
+    // "waiting" (the element really ran out of data) restarts the watch from the
+    // current position; a repeated "stalled" (network only) never pushes it back.
+    const armMidStall = (restart: boolean) => {
       if (
         session.playbackMode !== "full" ||
         !playingInCycleRef.current ||
         !intendedPlayingRef.current ||
         audio.paused ||
-        midStallTimerRef.current !== null
+        (!restart && midStallTimerRef.current !== null)
       ) {
         return;
       }
+      clearMidStallTimer();
       const generation = generationRef.current;
       const epoch = playingEpochRef.current;
       const armedAt = audio.currentTime;
       midStallTimerRef.current = setTimeout(() => {
         midStallTimerRef.current = null;
+        if (
+          generationRef.current === generation &&
+          playingEpochRef.current === epoch &&
+          intendedPlayingRef.current &&
+          !audio.paused &&
+          audio.error === null &&
+          audio.readyState < 3 &&
+          Math.abs(audio.currentTime - armedAt) >= 0.5
+        ) {
+          armMidStall(true); // it moved since then but is buffering again: watch from here
+          return;
+        }
         onMidStallRef.current(generation, epoch, armedAt);
       }, MAX_MID_PLAY_STALL_MS);
     };
@@ -1180,7 +1195,7 @@ export function useMaxAudioPlayback({
           dataSeenRef.current = true; // the element is alive: buffering is not a start stall
         }
         if (name === "waiting" || name === "stalled") {
-          armMidStall(); // played in this cycle, now buffering: watch for no progress
+          armMidStall(name === "waiting"); // played in this cycle, now buffering: watch for no progress
         }
       };
       audio.addEventListener(name, handler);
