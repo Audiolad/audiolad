@@ -156,6 +156,8 @@ export function useMaxAudioPlayback({
   const playingInCycleRef = useRef(false);
   const playingEpochRef = useRef(0);
   const midStallBlobTrackRef = useRef<string | null>(null);
+  // A user seek owns the position: a mid-playback recovery still in flight must not undo it.
+  const userSeekEpochRef = useRef(0);
   const clearMidStallTimer = useCallback(() => {
     if (midStallTimerRef.current !== null) {
       clearTimeout(midStallTimerRef.current);
@@ -553,6 +555,7 @@ export function useMaxAudioPlayback({
     }
     restoreSeekRef.current = null;
     clearMidStallTimer();
+    userSeekEpochRef.current += 1;
     audio.currentTime = next;
   }, [clearMidStallTimer, duration, previewEnded]);
 
@@ -575,6 +578,7 @@ export function useMaxAudioPlayback({
     }
     restoreSeekRef.current = null;
     clearMidStallTimer();
+    userSeekEpochRef.current += 1;
     audio.currentTime = next;
   }, [clearMidStallTimer, duration, previewEnded]);
 
@@ -829,7 +833,6 @@ export function useMaxAudioPlayback({
         failStalledPlayback();
         return;
       }
-      midStallBlobTrackRef.current = trackId;
       const diag = buildMaxPlaybackDiag({
         stage: "stall_mid_blob",
         attempt: 0,
@@ -849,6 +852,7 @@ export function useMaxAudioPlayback({
       const controller = new AbortController();
       abortRef.current = controller;
       const pauseEpoch = pauseEpochRef.current;
+      const seekEpoch = userSeekEpochRef.current;
       let timedOut = false;
       let deadline: ReturnType<typeof setTimeout> | null = null;
       const armDeadline = (ms: number) => {
@@ -862,10 +866,11 @@ export function useMaxAudioPlayback({
         if (deadline !== null) clearTimeout(deadline);
         deadline = null;
       };
-      // A pause, a seek-and-play, another track or the element resuming on its own wins.
+      // A pause, a user seek, another track or the element resuming on its own wins.
       const ownsRecovery = () =>
         !isStaleMaxAudioRequest(generation, generationRef.current) &&
         pauseEpochRef.current === pauseEpoch &&
+        userSeekEpochRef.current === seekEpoch &&
         playingEpochRef.current === epoch &&
         intendedPlayingRef.current &&
         currentTrackIdRef.current === trackId;
@@ -919,6 +924,8 @@ export function useMaxAudioPlayback({
         return;
       }
 
+      // Only a blob that is really applied counts: a cancelled attempt may run again later.
+      midStallBlobTrackRef.current = trackId;
       primedRef.current = null;
       clearCurrentMediaSource();
       await applySource({ url, resumeAt, shouldPlay: true, generation, trackId, objectUrl: true });

@@ -523,9 +523,18 @@ const midDiag = () => diagCalls().filter((c) => c.stage === "stall_mid_blob");
   await flush();
   assert.equal(blobFetches.length, 0, "no download after the element resumed");
   assert.equal(t.audio.getAttribute("src"), srcBefore, "the playing source is kept");
-  // Stall again, download hangs, the user pauses: the download is cancelled, no swap.
+  // A later real stall of the same track still gets its first download (the cancelled try does not count).
   autoSign = true;
-  hangBlob = true;
+  t.audio.tick(30);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(10_000);
+  await flush();
+  assert.equal(midDiag().length, 2);
+  assert.equal(blobFetches.length, 1, "the first real download runs");
+  assert.equal(t.hook.error, null);
+  t.audio.metadata(1135);
+  assert.equal(t.audio.currentTime, 30);
   await act(async () => t.root.unmount());
   timers = [];
 }
@@ -551,6 +560,34 @@ const midDiag = () => diagCalls().filter((c) => c.stage === "stall_mid_blob");
   assert.equal(t.audio.getAttribute("src"), srcBefore, "a pause cancels the swap");
   assert.equal(t.hook.error, null);
   hangBlob = false;
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+// --- 7. A user seek while the mid-playback recovery signs: the seek wins, no jump back ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  hangBlob = false;
+  const t = await mount();
+  t.audio.metadata(1135);
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  t.audio.tick(3);
+  t.audio.readyState = 2;
+  autoSign = false;
+  t.audio.emit("waiting");
+  await advance(10_000);
+  assert.equal(midDiag().length, 1);
+  const srcBefore = t.audio.getAttribute("src");
+  await act(async () => t.hook.seek(600)); // the user moves on before "playing"
+  midDiag()[0].resolve("https://storage.invalid/old-pos.mp3?sig=x");
+  await flush();
+  assert.equal(blobFetches.length, 0, "a recovery for the old position is dropped");
+  assert.equal(t.audio.getAttribute("src"), srcBefore);
+  assert.equal(t.audio.currentTime, 600, "no jump back to 0:03");
+  assert.equal(t.hook.error, null);
   await act(async () => t.root.unmount());
   timers = [];
 }
