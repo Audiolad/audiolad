@@ -249,7 +249,7 @@ const hook = readFileSync(join(process.cwd(), "src/components/max/useMaxAudioPla
 const playFn = hook.slice(hook.indexOf("const play = useCallback"), hook.indexOf("const pause = useCallback"));
 assert.match(playFn, /unlockMaxAudioElementInGesture\(audio\)/);
 assert.ok(
-  playFn.indexOf("unlockMaxAudioElementInGesture(audio)") < playFn.indexOf("void loadTrack(trackIndex, true)"),
+  playFn.indexOf("unlockMaxAudioElementInGesture(audio)") < playFn.indexOf("void loadTrack(trackIndex, true"),
   "first press unlocks the element before loadTrack awaits the signed URL",
 );
 assert.ok(

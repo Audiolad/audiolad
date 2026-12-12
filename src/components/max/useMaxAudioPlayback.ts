@@ -34,6 +34,7 @@ import {
 } from "@/lib/max/max-audio-playback";
 import {
   MAX_PLAY_STALL_MS,
+  MAX_STALL_ATTEMPT_AFTER_FAIL,
   MAX_STALL_BLOB_MAX_BYTES,
   MAX_STALL_BLOB_TIMEOUT_MS,
   MAX_STALL_SIGN_TIMEOUT_MS,
@@ -41,6 +42,7 @@ import {
   buildMaxPlaybackDiag,
   decideMaxStallRecovery,
   isMaxPlaybackStalled,
+  maxStallAttemptOnLoad,
   pushMaxTraceEvent,
   type MaxPlaybackDiag,
 } from "@/lib/max/playback-stall";
@@ -103,6 +105,9 @@ export function useMaxAudioPlayback({
   // Stall watchdog: an accepted play() that never gets data (desktop MAX).
   const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stallAttemptRef = useRef(0);
+  // Track the ladder belongs to, and where a given-up track should resume.
+  const stallTrackRef = useRef<string | null>(null);
+  const stallFailedResumeRef = useRef<{ trackId: string; at: number } | null>(null);
   const traceRef = useRef<string[]>([]);
   const traceStartRef = useRef(0);
 
@@ -134,6 +139,8 @@ export function useMaxAudioPlayback({
   const sourceEpochRef = useRef(0);
   const stallResumeRef = useRef(0);
   const dataSeenRef = useRef(false);
+  // Position restore after a new source is our own seek, not a sign of life.
+  const restoreSeekRef = useRef<number | null>(null);
   const clearStallTimer = useCallback((token?: number | null) => {
     if (token === null || (token !== undefined && token !== stallTokenRef.current)) {
       return;
@@ -201,6 +208,8 @@ export function useMaxAudioPlayback({
   const invalidatePlayback = useCallback(() => {
     clearStallTimer();
     stallAttemptRef.current = 0;
+    stallTrackRef.current = null;
+    stallFailedResumeRef.current = null;
     stallResumeRef.current = 0;
     stopRequests();
     generationRef.current += 1;
@@ -252,10 +261,12 @@ export function useMaxAudioPlayback({
           ) {
             return;
           }
-          audio.currentTime = clampMaxSeek(
+          const target = clampMaxSeek(
             input.resumeAt,
             audio.duration || input.resumeAt,
           );
+          restoreSeekRef.current = target;
+          audio.currentTime = target;
           audio.removeEventListener("loadedmetadata", restore);
           if (seekRestoreRef.current === restore) {
             seekRestoreRef.current = null;
@@ -304,8 +315,17 @@ export function useMaxAudioPlayback({
       stopRequests();
       clearSeekRestore();
       clearStallTimer();
-      stallAttemptRef.current = 0;
-      stallResumeRef.current = 0;
+      // Same track after a stall keeps escalating; another track starts over.
+      stallAttemptRef.current = maxStallAttemptOnLoad({
+        ladderTrackId: stallTrackRef.current,
+        attempt: stallAttemptRef.current,
+        trackId: track.trackId,
+      });
+      stallTrackRef.current = track.trackId;
+      if (stallFailedResumeRef.current?.trackId !== track.trackId) {
+        stallFailedResumeRef.current = null;
+      }
+      stallResumeRef.current = Math.max(0, resumeAt);
       primedRef.current = null;
       generationRef.current += 1;
       const generation = generationRef.current;
@@ -365,8 +385,18 @@ export function useMaxAudioPlayback({
   const startDirectPlay = useCallback((audio: HTMLAudioElement) => {
     setError(null);
     const generation = generationRef.current;
-    stallAttemptRef.current = 0;
-    stallResumeRef.current = 0;
+    // The ladder is not reset here: a press after a stall escalates (resign -> blob).
+    // Only "playing", another track or a full stop starts it over.
+    if (stallTrackRef.current !== currentTrackIdRef.current) {
+      stallAttemptRef.current = 0;
+      stallTrackRef.current = currentTrackIdRef.current;
+      stallResumeRef.current = 0;
+    }
+    // A source with metadata knows the real position (a seek may have moved it);
+    // before metadata keep the pending resume position of an earlier recovery.
+    if (audio.readyState >= 1 && Number.isFinite(audio.currentTime)) {
+      stallResumeRef.current = Math.max(0, audio.currentTime);
+    }
     traceEvent("press");
     // A new press owns playback: cancel any recovery still signing or downloading.
     pauseEpochRef.current += 1;
@@ -445,8 +475,12 @@ export function useMaxAudioPlayback({
     if (audio) {
       unlockMaxAudioElementInGesture(audio);
     }
-    void loadTrack(trackIndex, true);
-  }, [clearCurrentMediaSource, isPreparing, loadTrack, previewEnded, session.playbackMode, startDirectPlay, trackIndex]);
+    // After a given-up stall the source is gone: keep the listener's position.
+    const failedAt = stallFailedResumeRef.current;
+    const resumeAt =
+      failedAt && failedAt.trackId === tracks[trackIndex]?.trackId ? failedAt.at : 0;
+    void loadTrack(trackIndex, true, resumeAt);
+  }, [clearCurrentMediaSource, isPreparing, loadTrack, previewEnded, session.playbackMode, startDirectPlay, trackIndex, tracks]);
 
   const pause = useCallback(() => {
     pauseEpochRef.current += 1;
@@ -473,6 +507,7 @@ export function useMaxAudioPlayback({
     ) {
       setPreviewEnded(false);
     }
+    restoreSeekRef.current = null;
     audio.currentTime = next;
   }, [duration, previewEnded]);
 
@@ -493,6 +528,7 @@ export function useMaxAudioPlayback({
     ) {
       setPreviewEnded(false);
     }
+    restoreSeekRef.current = null;
     audio.currentTime = next;
   }, [duration, previewEnded]);
 
@@ -551,6 +587,13 @@ export function useMaxAudioPlayback({
 
   const failStalledPlayback = useCallback(() => {
     clearStallTimer();
+    const failedTrackId = currentTrackIdRef.current;
+    const failedAt = stallResumeRef.current;
+    stallFailedResumeRef.current =
+      failedTrackId && failedAt > 0 ? { trackId: failedTrackId, at: failedAt } : null;
+    // The next press signs again (the source is cleared) and a new stall goes to the blob.
+    stallAttemptRef.current = MAX_STALL_ATTEMPT_AFTER_FAIL;
+    stallTrackRef.current = failedTrackId;
     intendedPlayingRef.current = false;
     primedRef.current = null;
     clearCurrentMediaSource();
@@ -792,6 +835,7 @@ export function useMaxAudioPlayback({
       clearStallTimer();
       stallAttemptRef.current = 0;
       stallResumeRef.current = 0;
+      stallFailedResumeRef.current = null;
       primedRef.current = null;
       setIsPlaying(true);
       hadPlayingRef.current = true;
@@ -910,6 +954,13 @@ export function useMaxAudioPlayback({
     const traceHandlers = traceNames.map((name) => {
       const handler = () => {
         traceEvent(name);
+        if (name === "seeking") {
+          const target = restoreSeekRef.current;
+          restoreSeekRef.current = null;
+          if (target !== null && Math.abs(audio.currentTime - target) < 0.5) {
+            return; // our own position restore on a new source: not a sign of life
+          }
+        }
         if (name === "loadeddata" || name === "canplay" || name === "seeking") {
           dataSeenRef.current = true; // the element is alive: buffering is not a start stall
         }
