@@ -70,8 +70,14 @@ export function shouldResumeAfterMaxResign(wasIntendedPlaying: boolean): boolean
 export function hasMaxAudioElementSource(audio: {
   getAttribute: (name: string) => string | null;
   currentSrc: string;
+  networkState?: number;
 }): boolean {
-  return Boolean(audio.getAttribute("src") || audio.currentSrc);
+  if (audio.getAttribute("src")) {
+    return true;
+  }
+  // Chromium keeps the old currentSrc after removeAttribute("src") + load(); an
+  // emptied element (NETWORK_EMPTY = 0) has no source even if currentSrc is set.
+  return Boolean(audio.currentSrc) && audio.networkState !== 0;
 }
 
 export function shouldIgnoreMaxTeardownMediaError(audio: {

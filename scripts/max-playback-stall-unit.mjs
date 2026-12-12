@@ -220,4 +220,95 @@ assert.ok(sanitizeMaxPlaybackDiag({
 
 assert.match(hook, /const ownsRecovery = \(\) =>\s*!dataSeenRef\.current &&/);
 
+
+// t1737u: production Android post-seek stall. Every press reset the ladder to
+// attempt 0, so four presses only ever re-signed and the blob fallback never ran.
+{
+  const { MAX_STALL_ATTEMPT_AFTER_FAIL, maxStallAttemptOnLoad } = await import("../src/lib/max/playback-stall.ts");
+  const { hasMaxAudioElementSource } = await import("../src/lib/max/max-audio-playback.ts");
+  assert.equal(maxStallAttemptOnLoad({ ladderTrackId: "t1", attempt: 1, trackId: "t1" }), 1);
+  assert.equal(maxStallAttemptOnLoad({ ladderTrackId: "t1", attempt: 2, trackId: "t2" }), 0);
+  assert.equal(maxStallAttemptOnLoad({ ladderTrackId: null, attempt: 2, trackId: "t1" }), 0);
+  assert.equal(decideMaxStallRecovery(MAX_STALL_ATTEMPT_AFTER_FAIL), "blob");
+
+  // Model of the hook's ladder (same rules as useMaxAudioPlayback) driven by element-level events.
+  function run(steps, trackId = "t1") {
+    const s = { attempt: 0, track: null, src: true, actions: [] };
+    for (const step of steps) {
+      if (step === "load") {
+        s.attempt = maxStallAttemptOnLoad({ ladderTrackId: s.track, attempt: s.attempt, trackId });
+        s.track = trackId;
+        s.src = true;
+      } else if (step === "press") {
+        if (!s.src) {
+          // Source was cleared after giving up: the press signs again (loadTrack).
+          s.attempt = maxStallAttemptOnLoad({ ladderTrackId: s.track, attempt: s.attempt, trackId });
+          s.track = trackId;
+          s.src = true;
+          s.actions.push("load");
+        } else if (s.track !== trackId) {
+          s.attempt = 0;
+          s.track = trackId;
+        }
+      } else if (step === "stall") {
+        const action = decideMaxStallRecovery(s.attempt);
+        s.actions.push(action);
+        if (action === "fail") {
+          s.attempt = MAX_STALL_ATTEMPT_AFTER_FAIL;
+          s.src = false;
+        } else {
+          s.attempt += 1;
+        }
+      } else if (step === "playing") {
+        s.attempt = 0;
+      }
+      // "seeking" and "pause" do not touch the ladder.
+    }
+    return s.actions;
+  }
+  // seeking x3, pause, press, stall (resign), pause during the resign, press, stall ... as logged in prod.
+  const prod = [
+    "load", "seeking", "seeking", "seeking", "pause",
+    "press", "stall", "pause", "seeking", "seeking",
+    "press", "stall", "pause",
+    "press", "stall", "pause",
+    "press", "stall",
+  ];
+  assert.deepEqual(run(prod), ["resign", "blob", "fail", "load", "blob"]);
+  // Normal playback and seeks: "playing" resets the ladder, a later stall starts with resign again.
+  assert.deepEqual(
+    run(["load", "press", "playing", "seeking", "seeking", "pause", "press", "playing", "seeking", "stall"]),
+    ["resign"],
+  );
+  assert.deepEqual(run(["load", "press", "stall", "playing", "pause", "press", "stall"]), ["resign", "resign"]);
+  // Desktop MAX (PR #1388/#1389): first stall re-signs, second escalates to blob.
+  assert.deepEqual(run(["load", "press", "stall", "stall"]), ["resign", "blob"]);
+
+  // Chromium keeps currentSrc after removeAttribute("src") + load(): the prod log showed a
+  // press on an emptied element (networkState 0) that went to a bare play() and stalled again.
+  const emptied = { getAttribute: () => null, currentSrc: "https://x.test/a.mp3", networkState: 0 };
+  assert.equal(hasMaxAudioElementSource(emptied), false);
+  assert.equal(hasMaxAudioElementSource({ ...emptied, networkState: 2 }), true);
+  assert.equal(hasMaxAudioElementSource({ ...emptied, getAttribute: () => "https://x.test/a.mp3" }), true);
+  assert.equal(hasMaxAudioElementSource({ getAttribute: () => null, currentSrc: "", networkState: 1 }), false);
+
+  // Hook wiring.
+  const directFn2 = hook.slice(hook.indexOf("const startDirectPlay = useCallback"), hook.indexOf("const play = useCallback"));
+  assert.doesNotMatch(directFn2.replace(/if \(stallTrackRef\.current !== currentTrackIdRef\.current\) \{[\s\S]*?\}/, ""), /stallAttemptRef\.current = 0/,
+    "a press must not reset the stall ladder of the same track");
+  const loadFn = hook.slice(hook.indexOf("const loadTrack = useCallback"), hook.indexOf("const startDirectPlay = useCallback"));
+  assert.match(loadFn, /maxStallAttemptOnLoad\(\{/);
+  assert.doesNotMatch(loadFn, /stallAttemptRef\.current = 0/);
+  assert.match(loadFn, /stallResumeRef\.current = Math\.max\(0, resumeAt\)/);
+  const failFn2 = hook.slice(hook.indexOf("const failStalledPlayback"), hook.indexOf("const recoverStalledPlayback"));
+  assert.match(failFn2, /stallAttemptRef\.current = MAX_STALL_ATTEMPT_AFTER_FAIL/);
+  assert.match(failFn2, /stallFailedResumeRef\.current =/);
+  const playFn = hook.slice(hook.indexOf("const play = useCallback"), hook.indexOf("const pause = useCallback"));
+  assert.match(playFn, /void loadTrack\(trackIndex, true, resumeAt\)/);
+  const onPlayingFn2 = hook.slice(hook.indexOf("const onPlaying = "), hook.indexOf("const onPause = "));
+  assert.match(onPlayingFn2, /stallFailedResumeRef\.current = null/);
+  const invalidateFn2 = hook.slice(hook.indexOf("const invalidatePlayback = useCallback"), hook.indexOf("const applySource = useCallback"));
+  assert.match(invalidateFn2, /stallTrackRef\.current = null/);
+}
+
 console.log("max-playback-stall-unit: ok");

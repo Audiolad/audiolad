@@ -67,6 +67,22 @@ export function decideMaxStallRecovery(attempt: number): MaxStallRecovery {
   return "fail";
 }
 
+/**
+ * The ladder belongs to one track until it really plays. A new press or a
+ * reload of the same track keeps it (the last try stalled), so repeated presses
+ * escalate to the blob download instead of signing again forever.
+ */
+export function maxStallAttemptOnLoad(input: {
+  ladderTrackId: string | null;
+  attempt: number;
+  trackId: string;
+}): number {
+  return input.ladderTrackId === input.trackId ? Math.max(0, input.attempt) : 0;
+}
+
+/** After giving up, the next press signs a fresh URL and a new stall goes straight to the blob. */
+export const MAX_STALL_ATTEMPT_AFTER_FAIL = 1;
+
 export function isMaxPlaybackStalled(input: {
   hasSource: boolean;
   intendedPlaying: boolean;
