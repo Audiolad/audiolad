@@ -554,10 +554,11 @@ export function useMaxAudioPlayback({
       setPreviewEnded(false);
     }
     restoreSeekRef.current = null;
+    clearSeekRestore(); // the user's position wins over a pending restore of a new source
     clearMidStallTimer();
     userSeekEpochRef.current += 1;
     audio.currentTime = next;
-  }, [clearMidStallTimer, duration, previewEnded]);
+  }, [clearMidStallTimer, clearSeekRestore, duration, previewEnded]);
 
   const skipBy = useCallback((delta: number) => {
     const audio = audioRef.current;
@@ -577,10 +578,11 @@ export function useMaxAudioPlayback({
       setPreviewEnded(false);
     }
     restoreSeekRef.current = null;
+    clearSeekRestore(); // the user's position wins over a pending restore of a new source
     clearMidStallTimer();
     userSeekEpochRef.current += 1;
     audio.currentTime = next;
-  }, [clearMidStallTimer, duration, previewEnded]);
+  }, [clearMidStallTimer, clearSeekRestore, duration, previewEnded]);
 
   const selectTrack = useCallback(
     (index: number) => {

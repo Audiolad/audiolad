@@ -652,5 +652,29 @@ const midDiag = () => diagCalls().filter((c) => c.stage === "stall_mid_blob");
   timers = [];
 }
 
+// --- 9. A user seek after the blob is applied but before its metadata: the seek wins ---
+{
+  signCalls.length = 0;
+  blobFetches.length = 0;
+  autoSign = true;
+  hangBlob = false;
+  const t = await mount();
+  t.audio.metadata(1135);
+  await press(t.hook);
+  t.audio.startPlaying();
+  await flush();
+  t.audio.tick(3);
+  t.audio.readyState = 2;
+  t.audio.emit("waiting");
+  await advance(10_000);
+  await flush();
+  assert.match(t.audio.getAttribute("src") ?? "", /^blob:max-test-/);
+  await act(async () => t.hook.seek(500));
+  t.audio.metadata(1135);
+  assert.equal(t.audio.currentTime, 500, "no jump back to 0:03 when metadata arrives");
+  await act(async () => t.root.unmount());
+  timers = [];
+}
+
 Date.now = realDateNow;
 console.log("max-playback-stall-hook-unit: ok");
