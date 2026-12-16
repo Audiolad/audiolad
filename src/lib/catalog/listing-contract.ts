@@ -9,6 +9,7 @@ import {
   type PublicationClass,
 } from "@/lib/catalog/dto";
 import { CATALOG_SEARCH_MAX_LENGTH, normalizeCatalogSearchQuery } from "@/lib/catalog/search";
+import { parseCatalogSprintSlug } from "@/lib/catalog/osen-zvuchit-catalog";
 import { normalizeCatalogTopicParam } from "@/lib/catalog/topic-filter";
 
 export const CATALOG_LISTING_PAGE_SIZE = 20;
@@ -81,6 +82,8 @@ export type CatalogListingQuery = {
   access: CatalogAccessFilter;
   class: CatalogClassFilter;
   sort: CatalogSort;
+  /** Audio sprint slug. Null means the ordinary catalog. */
+  sprint?: string | null;
   cursor: string | null;
   limit: number;
 };
@@ -159,6 +162,7 @@ export function parseCatalogListingQuery(params: {
   class?: string | null;
   kind?: string | null;
   sort?: string | null;
+  sprint?: string | null;
   cursor?: string | null;
   limit?: string | number | null;
 }): CatalogListingQuery {
@@ -171,6 +175,7 @@ export function parseCatalogListingQuery(params: {
     access: parseCatalogAccessFilter(params.access),
     class: parseCatalogClassFilter(params.class ?? params.kind),
     sort: parseCatalogSort(params.sort),
+    sprint: parseCatalogSprintSlug(params.sprint),
     cursor,
     limit: parseCatalogListingLimit(params.limit),
   };
@@ -365,6 +370,10 @@ export function buildCatalogListingApiUrl(
 
   if (query.sort && query.sort !== "new") {
     params.set("sort", query.sort);
+  }
+
+  if (query.sprint) {
+    params.set("sprint", query.sprint);
   }
 
   if (query.cursor) {

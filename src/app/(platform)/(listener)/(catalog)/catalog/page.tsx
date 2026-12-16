@@ -22,6 +22,7 @@ import {
 } from "@/lib/catalog/topic-filter";
 import { normalizeCatalogSearchQuery } from "@/lib/catalog/search";
 import { releaseDueScheduledPublications } from "@/lib/products/release-due-scheduled-publications";
+import { parseCatalogSprintSlug } from "@/lib/catalog/osen-zvuchit-catalog";
 import { buildCatalogMetadata } from "@/lib/seo/public-page-metadata";
 import { listTopicsWithCatalogCountsSafe } from "@/lib/topics/queries";
 import { readPriceVisitorId } from "@/lib/pricing/visitor";
@@ -39,6 +40,7 @@ type CatalogPageProps = {
     class?: string;
     kind?: string;
     sort?: string;
+    sprint?: string;
   }>;
 };
 
@@ -47,6 +49,24 @@ export async function generateMetadata({
 }: CatalogPageProps): Promise<Metadata> {
   const params = await searchParams;
   const searchQuery = normalizeCatalogSearchQuery(params.q);
+  const sprint = parseCatalogSprintSlug(params.sprint);
+
+  if (sprint) {
+    const metadata = buildCatalogMetadata({ robotsNoIndex: true });
+    const title = "Осень звучит – каталог АудиоЛада";
+    const description =
+      "Музыка, медитации и практики, которые авторы опубликовали в АудиоСпринте «Осень звучит».";
+    return {
+      ...metadata,
+      title,
+      description,
+      openGraph: {
+        ...metadata.openGraph,
+        title,
+        description,
+      },
+    };
+  }
 
   if (searchQuery) {
     return buildCatalogMetadata({ robotsNoIndex: true });
@@ -70,10 +90,12 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
     class: params.class,
     kind: params.kind,
     sort: params.sort,
+    sprint: params.sprint,
     limit: CATALOG_LISTING_PAGE_SIZE,
   });
   const activeSection = listingQuery.section;
-  const canLoadDefaultListingInParallel = !isSearchActive && !topicSearchParam;
+  const canLoadDefaultListingInParallel =
+    !isSearchActive && !topicSearchParam && !listingQuery.sprint;
 
   const visitorId = await readPriceVisitorId();
   const [topicsWithCounts, defaultListing, authUser] = await Promise.all([
@@ -106,6 +128,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
     access: resolvedListingQuery.access,
     class: resolvedListingQuery.class,
     sort: resolvedListingQuery.sort,
+    sprint: resolvedListingQuery.sprint,
   };
 
   const listing =
@@ -116,11 +139,13 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const isSectionFiltered = activeSection !== null;
   const isAccessFiltered = resolvedListingQuery.access !== "all";
   const isClassFiltered = resolvedListingQuery.class !== "all";
+  const isSprintFiltered = Boolean(resolvedListingQuery.sprint);
   const isListingFiltered =
     isTopicFiltered ||
     isSectionFiltered ||
     isAccessFiltered ||
-    isClassFiltered;
+    isClassFiltered ||
+    isSprintFiltered;
   const clearSearchHref = buildCatalogClearSearchHref(activeTopicParam, listingState);
   const catalogRootHref = buildCatalogHref({
     q: searchQuery || null,
@@ -132,6 +157,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
     access: resolvedListingQuery.access,
     class: resolvedListingQuery.class,
     sort: resolvedListingQuery.sort,
+    sprint: resolvedListingQuery.sprint,
   });
 
   const promos = !isSearchActive && !isListingFiltered
@@ -150,6 +176,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           access: resolvedListingQuery.access,
           class: resolvedListingQuery.class,
           sort: resolvedListingQuery.sort,
+          sprint: resolvedListingQuery.sprint,
         }}
       />
 
@@ -160,7 +187,22 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         access={resolvedListingQuery.access}
         class={resolvedListingQuery.class}
         sort={resolvedListingQuery.sort}
+        sprint={resolvedListingQuery.sprint}
       />
+
+      {isSprintFiltered ? (
+        <section className="mt-5 xl:mt-3" aria-labelledby="catalog-sprint-heading">
+          <h2
+            id="catalog-sprint-heading"
+            className="text-[20px] font-semibold leading-7 text-[#25135c] sm:text-[22px]"
+          >
+            АудиоСпринт «Осень звучит»
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-[#7d70a2]">
+            Музыка, медитации и практики, которые авторы опубликовали по запросам спринта.
+          </p>
+        </section>
+      ) : null}
 
       {isSearchActive ? (
         <section className="mt-5" aria-labelledby="catalog-search-results-heading">
@@ -194,6 +236,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           resolvedListingQuery.access,
           resolvedListingQuery.class,
           resolvedListingQuery.sort,
+          resolvedListingQuery.sprint,
         ].join("|")}
         initialItems={listing.items}
         initialNextCursor={listing.nextCursor}

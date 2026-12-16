@@ -170,6 +170,7 @@ export default function CatalogMobileFilters({
         access: draftAccess,
         class: draftClass,
         sort,
+        sprint: listingFromUrl.sprint,
       }),
     );
   }
@@ -188,6 +189,7 @@ export default function CatalogMobileFilters({
         access: "all",
         class: "all",
         sort,
+        sprint: listingFromUrl.sprint,
       }),
     );
   }

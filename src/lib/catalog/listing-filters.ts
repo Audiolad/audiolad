@@ -25,6 +25,7 @@ export type CatalogListingStateInput = {
   access?: string | null;
   class?: string | null;
   sort?: string | null;
+  sprint?: string | null;
 };
 
 export function buildCatalogListingHref(
@@ -37,6 +38,7 @@ export function buildCatalogListingHref(
     access: input.access,
     class: input.class,
     sort: input.sort,
+    sprint: input.sprint,
   });
   const params = new URLSearchParams();
 
@@ -62,6 +64,10 @@ export function buildCatalogListingHref(
 
   if (query.sort !== "new") {
     params.set("sort", query.sort);
+  }
+
+  if (query.sprint) {
+    params.set("sprint", query.sprint);
   }
 
   const search = params.toString();

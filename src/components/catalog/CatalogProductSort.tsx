@@ -13,6 +13,7 @@ type CatalogProductSortProps = {
   access?: string | null;
   class?: string | null;
   sort: CatalogSort;
+  sprint?: string | null;
 };
 
 export default function CatalogProductSort({
@@ -22,6 +23,7 @@ export default function CatalogProductSort({
   access = null,
   class: publicationClass = null,
   sort,
+  sprint = null,
 }: CatalogProductSortProps) {
   const activeSort =
     CATALOG_PRODUCT_SORT_OPTIONS.find((option) => option.value === sort)?.value ??
@@ -47,6 +49,7 @@ export default function CatalogProductSort({
                 access,
                 class: publicationClass,
                 sort: option.value,
+                sprint,
               })}
               prefetch={false}
               aria-current={isActive ? "page" : undefined}

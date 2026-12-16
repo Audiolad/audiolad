@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { matchesCatalogProductType } from "@/lib/catalog/type-filter";
+import { listOsenZvuchitCatalogProductIds } from "@/lib/catalog/osen-zvuchit-catalog";
 import { searchPublishedCatalogProducts } from "@/lib/catalog/search";
 import type { CatalogCard, PublicationClass } from "@/lib/catalog/dto";
 import {
@@ -466,11 +467,20 @@ export async function attachPublicMetricsToListingResult(
     return page;
   }
 
-  const { createServiceRoleClient } = await import("@/lib/supabase/service-role");
-  const metricsById = await loadCatalogListingPublicMetricsById(
-    publicationIds,
-    createServiceRoleClient(),
-  );
+  let metricsById: Awaited<ReturnType<typeof loadCatalogListingPublicMetricsById>>;
+  try {
+    const { createServiceRoleClient } = await import("@/lib/supabase/service-role");
+    metricsById = await loadCatalogListingPublicMetricsById(
+      publicationIds,
+      createServiceRoleClient(),
+    );
+  } catch (error) {
+    console.error(
+      "catalog_listing_public_metrics_error",
+      error instanceof Error ? error.message : error,
+    );
+    return page;
+  }
   if (metricsById.size === 0) {
     return page;
   }
@@ -548,16 +558,33 @@ export async function listPublishedCatalog(
     userId,
   };
 
+  let sprintProductIds: string[] | null = null;
+  if (query.sprint) {
+    try {
+      sprintProductIds = await listOsenZvuchitCatalogProductIds(supabase);
+    } catch (error) {
+      console.error(
+        "osen_zvuchit_catalog_products_error",
+        error instanceof Error ? error.message : error,
+      );
+      sprintProductIds = [];
+    }
+  }
+  const sprintIdSet = sprintProductIds ? new Set(sprintProductIds) : null;
+
   const products = query.q
-    ? await searchPublishedCatalogProducts(supabase, {
-        query: query.q,
-        topicKey: query.topic,
-        catalogSection: query.section,
-        catalogType: query.class,
-        limit: CATALOG_LISTING_SEARCH_LIMIT,
-        viewer,
-      })
+    ? (
+        await searchPublishedCatalogProducts(supabase, {
+          query: query.q,
+          topicKey: query.topic,
+          catalogSection: query.section,
+          catalogType: query.class,
+          limit: CATALOG_LISTING_SEARCH_LIMIT,
+          viewer,
+        })
+      ).filter((product) => !sprintIdSet || sprintIdSet.has(product.id))
     : await getPublishedCatalogProducts(supabase, {
+        productIds: sprintProductIds ?? undefined,
         topicKey: query.topic,
         catalogSection: query.section,
         catalogType: query.class,
