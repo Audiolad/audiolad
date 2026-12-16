@@ -1,4 +1,5 @@
 import { parsePublicCatalogSection } from "@/lib/catalog/catalog-sections";
+import { parseCatalogSprintSlug } from "@/lib/catalog/osen-zvuchit-catalog";
 
 const TOPIC_KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -122,6 +123,7 @@ export type CatalogHrefOptions = {
   class?: string | null;
   kind?: string | null;
   sort?: string | null;
+  sprint?: string | null;
 };
 
 const CATALOG_SEARCH_HREF_MAX_LENGTH = 100;
@@ -176,6 +178,7 @@ export function buildCatalogHref(options?: CatalogHrefOptions): string {
     DEFAULT_CATALOG_CLASS,
   );
   const sort = normalizeCatalogHrefFilter(options?.sort, DEFAULT_CATALOG_SORT);
+  const sprint = parseCatalogSprintSlug(options?.sprint);
 
   const params = new URLSearchParams();
 
@@ -203,6 +206,10 @@ export function buildCatalogHref(options?: CatalogHrefOptions): string {
     params.set("sort", sort);
   }
 
+  if (sprint) {
+    params.set("sprint", sprint);
+  }
+
   const query = params.toString();
 
   return query ? `/catalog?${query}` : "/catalog";
@@ -211,14 +218,20 @@ export function buildCatalogHref(options?: CatalogHrefOptions): string {
 export function buildCatalogTopicHref(
   topicKey: string | null,
   q?: string | null,
-  listing?: Pick<CatalogHrefOptions, "section" | "access" | "class" | "kind" | "sort">,
+  listing?: Pick<
+    CatalogHrefOptions,
+    "section" | "access" | "class" | "kind" | "sort" | "sprint"
+  >,
 ): string {
   return buildCatalogHref({ topic: topicKey, q, ...listing });
 }
 
 export function buildCatalogClearSearchHref(
   topicKey: string | null,
-  listing?: Pick<CatalogHrefOptions, "section" | "access" | "class" | "kind" | "sort">,
+  listing?: Pick<
+    CatalogHrefOptions,
+    "section" | "access" | "class" | "kind" | "sort" | "sprint"
+  >,
 ): string {
   return buildCatalogHref({ topic: topicKey, ...listing });
 }

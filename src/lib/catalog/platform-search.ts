@@ -15,7 +15,7 @@ import { normalizeCatalogSearchQuery } from "@/lib/catalog/search";
 
 export type PlatformSearchListingState = Pick<
   CatalogHrefOptions,
-  "section" | "access" | "class" | "sort"
+  "section" | "access" | "class" | "sort" | "sprint"
 >;
 
 export const PLATFORM_SEARCH_DEBOUNCE_MS = 275;
@@ -47,6 +47,7 @@ export function readPlatformSearchListingFromParams(
     access: params.get("access"),
     class: params.get("class") ?? params.get("kind"),
     sort: params.get("sort"),
+    sprint: params.get("sprint"),
   };
 }
 

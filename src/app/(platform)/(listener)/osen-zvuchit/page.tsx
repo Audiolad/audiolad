@@ -2,16 +2,16 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { OSEN_ZVUCHIT_CATALOG_HREF } from "@/lib/catalog/osen-zvuchit-catalog";
 import {
   buildSiteCanonicalUrl,
   SITE_BRAND,
 } from "@/lib/seo/public-page-metadata";
 
 const PAGE_PATH = "/osen-zvuchit";
-const SPRINT_HREF = "/author-dashboard/audio-sprints/osen-zvuchit-2026";
 const PAGE_TITLE = "Осень звучит – АудиоСпринт для авторов АудиоЛада";
 const PAGE_DESCRIPTION =
-  "«Осень звучит» – авторский спринт АудиоЛада с 3 по 18 октября 2026 года: 100 поисковых запросов Яндекса, музыка, медитации и практики, призовой фонд 6 000 ₽.";
+  "«Осень звучит» – авторский спринт АудиоЛада: 100 поисковых запросов Яндекса, музыка, медитации и практики, призовой фонд 6 000 ₽. Продукты спринта собраны в каталоге.";
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,
@@ -82,7 +82,7 @@ const conditions = [
   "продукт бесплатный;",
   "продукт опубликован в общем каталоге АудиоЛада;",
   "оформление продукта полностью заполнено;",
-  "продукт прошёл модерацию и опубликован не позднее 18 октября 2026 года включительно.",
+  "продукт прошёл модерацию и опубликован в каталоге.",
 ];
 
 function Section({
@@ -144,8 +144,8 @@ function AudioSprintQueryPreview() {
     >
       <div className="rounded-[22px] border border-[#d7c4f5] bg-[#faf6ff] p-4 sm:p-5">
         <p className="text-sm leading-6 text-[#4c3d78]">
-          Выберите свободный запрос и создайте по нему бесплатный аудиопродукт в
-          каталог.
+          Свободный запрос можно было взять и создать по нему бесплатный
+          аудиопродукт в каталог.
         </p>
         <p className="mt-3 text-sm font-semibold text-[#25135c]">
           Мои запросы: 0 из 5
@@ -192,7 +192,34 @@ function AudioSprintQueryPreview() {
 export default function OsenZvuchitPage() {
   return (
     <article className="pb-16 pt-4">
-      <nav aria-label="Хлебные крошки" className="text-sm text-[#7d70a2]">
+      <section
+        className="overflow-hidden rounded-[28px] border border-[#d7c4f5] bg-[#7042c5] px-5 py-5 text-white shadow-sm sm:px-7 sm:py-6"
+        aria-labelledby="sprint-catalog-heading"
+      >
+        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-white/80">
+          Каталог АудиоЛада
+        </p>
+        <h2
+          id="sprint-catalog-heading"
+          className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl"
+        >
+          Продукты спринта «Осень звучит»
+        </h2>
+        <p className="mt-3 max-w-3xl text-base leading-7 text-white/90 sm:text-[17px]">
+          Музыка, медитации и практики, которые авторы создали по поисковым
+          запросам спринта, собраны в каталоге.
+        </p>
+        <div className="mt-5">
+          <Link
+            href={OSEN_ZVUCHIT_CATALOG_HREF}
+            className="inline-flex min-h-12 items-center justify-center rounded-[24px] bg-white px-6 py-3 text-[16px] font-semibold text-[#7042c5] shadow-sm transition hover:bg-[#f7f2ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            Открыть в каталоге
+          </Link>
+        </div>
+      </section>
+
+      <nav aria-label="Хлебные крошки" className="mt-6 text-sm text-[#7d70a2]">
         <ol className="flex flex-wrap items-center gap-1.5">
           <li>
             <Link
@@ -212,7 +239,7 @@ export default function OsenZvuchitPage() {
       <header className="mt-6 overflow-hidden rounded-[32px] border border-[#eadff8] bg-gradient-to-br from-[#fff8eb] via-[#fffaff] to-[#f2e8ff] px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
         <div className="max-w-4xl">
           <p className="inline-flex rounded-full border border-[#e2c8ff] bg-white/80 px-3 py-1.5 text-sm font-semibold text-[#7042c5]">
-            3–18 октября 2026 года
+            АудиоСпринт АудиоЛада
           </p>
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-[#25135c] sm:text-5xl">
             Осень звучит
@@ -221,20 +248,20 @@ export default function OsenZvuchitPage() {
             АудиоСпринт для авторов АудиоЛада
           </p>
           <p className="mt-5 max-w-3xl text-base leading-7 text-[#4a3d73] sm:text-lg sm:leading-8">
-            Выберите готовый <strong className="text-[#25135c]">поисковый запрос Яндекса</strong>,
-            создайте по нему бесплатный аудиопродукт и опубликуйте его в каталоге
-            АудиоЛада.
+            Первый авторский спринт АудиоЛада. Авторы брали готовый{" "}
+            <strong className="text-[#25135c]">поисковый запрос Яндекса</strong>,
+            создавали по нему бесплатный аудиопродукт и публиковали его в каталоге.
           </p>
           <p className="mt-3 max-w-3xl text-base leading-7 text-[#4a3d73] sm:text-lg sm:leading-8">
-            Мы подготовили <strong className="text-[#25135c]">100 поисковых запросов</strong> для
+            Для спринта подготовили <strong className="text-[#25135c]">100 поисковых запросов</strong> для
             музыки, медитаций, аффирмаций и аудиопрактик. Среди участников
-            разыграем <strong className="text-[#25135c]">3 денежных приза – 3 000 ₽, 2 000 ₽ и 1 000 ₽.</strong>
+            были <strong className="text-[#25135c]">3 денежных приза – 3 000 ₽, 2 000 ₽ и 1 000 ₽.</strong>
           </p>
 
           <div className="mt-7 grid max-w-3xl gap-3 sm:grid-cols-3">
             {[
-              ["16 дней", "на создание и публикацию"],
-              ["100 запросов", "на старте спринта"],
+              ["100 запросов", "музыка, медитации и практики"],
+              ["Два раздела", "музыка и голосовые практики"],
               ["6 000 ₽", "призовой фонд"],
             ].map(([value, label]) => (
               <div
@@ -248,8 +275,8 @@ export default function OsenZvuchitPage() {
           </div>
 
           <div className="mt-7">
-            <Link href={SPRINT_HREF} className={primaryCtaClassName}>
-              Выбрать поисковый запрос
+            <Link href={OSEN_ZVUCHIT_CATALOG_HREF} className={primaryCtaClassName}>
+              Слушать продукты спринта
             </Link>
           </div>
         </div>
@@ -260,7 +287,7 @@ export default function OsenZvuchitPage() {
         aria-labelledby="three-months-heading"
       >
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#9a6b2f]">
-          3 октября – ровно 3 месяца АудиоЛаду
+          Первый общий спринт
         </p>
         <h2
           id="three-months-heading"
@@ -270,14 +297,13 @@ export default function OsenZvuchitPage() {
         </h2>
         <div className="mt-4 space-y-3 text-base leading-7 text-[#4a3d73] sm:text-[17px] sm:leading-8">
           <p>
-            3 июля 2026 года родилась идея АудиоЛада и был куплен домен. За эти
-            три месяца АудиоЛад прошёл путь от задумки до работающей платформы с
-            авторами, каталогом и собственными инструментами продвижения.
+            АудиоЛад вырос от идеи и домена до работающей платформы с авторами,
+            каталогом и собственными инструментами продвижения.
           </p>
           <p>
-            И символично, что именно 3 октября, ровно через три месяца, мы
-            начинаем <strong className="text-[#25135c]">«Осень звучит»</strong> –
-            первый общий авторский спринт АудиоЛада.
+            <strong className="text-[#25135c]">«Осень звучит»</strong> – первый
+            общий авторский спринт АудиоЛада: вместе выбрать темы, которые люди
+            уже ищут, и выпустить по ним аудио.
           </p>
         </div>
       </section>
@@ -298,29 +324,29 @@ export default function OsenZvuchitPage() {
               Иногда их также называют SEO-запросами.
             </p>
             <p>
-              Вам не нужно самостоятельно искать тему или разбираться в SEO.
-              Выберите интересный запрос, забронируйте его за собой и создайте
+              Автору не нужно было самостоятельно искать тему или разбираться в SEO.
+              Он выбирал интересный запрос, бронировал его за собой и создавал
               аудио на эту тему.
             </p>
           </div>
 
           <div className="mt-6 rounded-[26px] border border-[#ead7bc] bg-[#fff9ef] px-5 py-5 sm:px-6">
             <p className="text-base font-semibold text-[#25135c]">
-              Если вы нейромузыкант
+              Если автор – нейромузыкант
             </p>
             <div className="mt-3 space-y-3 text-[15px] leading-7 text-[#4a3d73] sm:text-base">
               <p>
-                Если у вас уже есть готовый альбом или отдельная композиция,
+                Если у автора уже был готовый альбом или отдельная композиция,
                 которая подходит под выбранный запрос по настроению и характеру,
-                не обязательно создавать музыку с нуля.
+                музыку не обязательно было создавать с нуля.
               </p>
               <p>
-                Можно по-новому оформить уже готовый материал под эту тему –
+                Можно было по-новому оформить уже готовый материал под эту тему –
                 подобрать соответствующее название, описание и обложку и
                 опубликовать его как новый продукт в каталоге.
               </p>
               <p className="font-medium text-[#7042c5]">
-                Иногда подходящая музыка у вас уже есть – просто раньше она была
+                Иногда подходящая музыка уже была – просто раньше она была
                 упакована иначе.
               </p>
             </div>
@@ -342,12 +368,12 @@ export default function OsenZvuchitPage() {
           </div>
         </Section>
 
-        <Section id="why" title="Зачем участвовать">
+        <Section id="why" title="Зачем авторы участвовали">
           <p className={proseClassName}>
             Иногда самое сложное – решить, <strong className="text-[#25135c]">что создать следующим</strong>.
-            В «Осень звучит» тема уже есть. Вы видите конкретные фразы, которые
-            люди действительно ищут в Яндексе, и выбираете ту, которая подходит
-            именно вам.
+            В «Осень звучит» тема уже была. Автор видел конкретные фразы, которые
+            люди действительно ищут в Яндексе, и выбирал ту, которая подходит
+            именно ему.
           </p>
           <ul className="mt-5 grid list-none gap-3 p-0 sm:grid-cols-2">
             {benefits.map((benefit) => (
@@ -362,50 +388,49 @@ export default function OsenZvuchitPage() {
           </ul>
         </Section>
 
-        <Section id="how" title="Как участвовать">
+        <Section id="how" title="Как проходил спринт">
           <ol className="space-y-4">
-            <Step number={1} title="Выберите поисковый запрос">
+            <Step number={1} title="Выбор поискового запроса">
               <p>
-                Откройте раздел <strong className="text-[#25135c]">«Осень звучит»</strong> в своём
+                Автор открывал раздел <strong className="text-[#25135c]">«Осень звучит»</strong> в
                 кабинете автора.
               </p>
               <p>
-                Все запросы разделены на две категории: <strong className="text-[#25135c]">Музыка</strong> и{" "}
-                <strong className="text-[#25135c]">Медитации и практики</strong>. Посмотрите доступные
-                варианты и выберите тему, которая подходит вашему творчеству.
+                Все запросы были разделены на две категории: <strong className="text-[#25135c]">Музыка</strong> и{" "}
+                <strong className="text-[#25135c]">Медитации и практики</strong>. Автор смотрел
+                варианты и выбирал тему, которая подходит его творчеству.
               </p>
             </Step>
 
-            <Step number={2} title="Забронируйте запрос">
+            <Step number={2} title="Бронь запроса">
               <p>
-                Нажмите кнопку <strong className="text-[#25135c]">«Забронировать»</strong>. После
-                этого запрос закрепляется за вами и становится недоступен другим
-                авторам.
+                Кнопка <strong className="text-[#25135c]">«Забронировать»</strong> закрепляла запрос
+                за автором, и он становился недоступен другим.
               </p>
               <p>
-                Одновременно можно держать в брони до <strong className="text-[#25135c]">5 активных
-                поисковых запросов</strong>. Бронь действует 7 дней. Если за это
-                время продукт по запросу не создан, запрос снова становится
+                Одновременно можно было держать в брони до <strong className="text-[#25135c]">5 активных
+                поисковых запросов</strong>. Бронь действовала 7 дней. Если за это
+                время продукт по запросу не был создан, запрос снова становился
                 доступен другим авторам.
               </p>
               <p>
-                При этом общее количество продуктов, с которыми вы можете
+                При этом общее количество продуктов, с которыми автор мог
                 участвовать в спринте, <strong className="text-[#25135c]">не ограничено</strong>.
               </p>
             </Step>
 
-            <Step number={3} title="Создайте аудиопродукт">
+            <Step number={3} title="Создание аудиопродукта">
               <p>
-                Если вы выбрали музыкальный запрос – при создании выберите{" "}
+                Для музыкального запроса при создании выбирали{" "}
                 <strong className="text-[#25135c]">«Музыка»</strong>.
               </p>
               <p>
-                Если вы создаёте медитацию, аффирмацию или другую голосовую
-                практику – выберите <strong className="text-[#25135c]">«Продукт»</strong>, а затем{" "}
+                Для медитации, аффирмации или другой голосовой
+                практики выбирали <strong className="text-[#25135c]">«Продукт»</strong>, а затем{" "}
                 <strong className="text-[#25135c]">«Аудиопрактика»</strong>.
               </p>
               <p>
-                Дальше кабинет проведёт вас по этапам создания и оформления
+                Дальше кабинет проводил автора по этапам создания и оформления
                 продукта.
               </p>
             </Step>
@@ -427,23 +452,21 @@ export default function OsenZvuchitPage() {
               </p>
             </Step>
 
-            <Step number={5} title="Отправьте продукт на модерацию">
+            <Step number={5} title="Модерация и публикация">
               <p>
-                Когда всё готово, отправьте продукт на модерацию АудиоЛада.
+                Когда всё было готово, автор отправлял продукт на модерацию АудиоЛада.
               </p>
               <p>
-                Чтобы работа участвовала в розыгрыше, продукт должен пройти
-                модерацию и быть опубликован в каталоге{" "}
-                <strong className="text-[#25135c]">не позднее 18 октября 2026 года включительно</strong>.
+                Чтобы работа участвовала в розыгрыше, продукт должен был пройти
+                модерацию и быть опубликован в каталоге.
               </p>
-              <p>Поэтому лучше не откладывать отправку на последние часы.</p>
             </Step>
           </ol>
         </Section>
 
-        <Section id="screen" title="Как выглядит выбор запросов">
+        <Section id="screen" title="Как выглядел выбор запросов">
           <p className={proseClassName}>
-            На странице «Осень звучит» можно переключаться между Музыкой и
+            На странице спринта можно было переключаться между Музыкой и
             Медитациями и практиками, пользоваться поиском и сразу бронировать
             понравившийся запрос.
           </p>
@@ -451,16 +474,9 @@ export default function OsenZvuchitPage() {
           <figure className="mt-6 overflow-hidden rounded-[26px] border border-[#e8def5] bg-white p-2 shadow-sm">
             <AudioSprintQueryPreview />
             <figcaption className="px-3 pb-2 pt-3 text-sm leading-6 text-[#7d70a2]">
-              Если около запроса стоит статус «Свободен», нажмите
-              «Забронировать» – и тема закрепится за вами.
+              Статус «Свободен» означал, что тему можно было забронировать.
             </figcaption>
           </figure>
-
-          <div className="mt-6">
-            <Link href={SPRINT_HREF} className={primaryCtaClassName}>
-              Перейти к запросам
-            </Link>
-          </div>
         </Section>
 
         <Section id="rules" title="Условия участия">
@@ -516,8 +532,7 @@ export default function OsenZvuchitPage() {
             Три денежных приза
           </h2>
           <p className={`mt-4 ${proseClassName}`}>
-            После завершения «Осень звучит» мы проведём розыгрыш среди всех
-            продуктов, которые выполнили условия участия.
+            Розыгрыш прошёл среди продуктов, которые выполнили условия участия.
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -533,31 +548,26 @@ export default function OsenZvuchitPage() {
 
           <div className="mt-6 space-y-3 text-[15px] leading-7 text-[#4a3d73] sm:text-base">
             <p>
-              Один автор может получить <strong className="text-[#25135c]">не более одного денежного
+              Один автор мог получить <strong className="text-[#25135c]">не более одного денежного
               приза</strong>.
             </p>
             <p>
-              Если один и тот же автор выпадет в розыгрыше повторно,
-              соответствующий приз будет разыгран ещё раз среди остальных
+              Если один и тот же автор выпадал в розыгрыше повторно,
+              соответствующий приз разыгрывали ещё раз среди остальных
               участников.
             </p>
-          </div>
-
-          <div className="mt-6 rounded-[20px] bg-[#25135c] px-5 py-4 text-white">
-            <p className="text-sm text-white/75">Розыгрыш состоится</p>
-            <p className="mt-1 text-xl font-semibold">19 октября 2026 года</p>
           </div>
         </section>
 
         <Section id="size" title="Не обязательно создавать что-то большое">
           <div className={`space-y-4 ${proseClassName}`}>
-            <p>Для участия не нужен огромный альбом или часовая программа.</p>
+            <p>Для участия не был нужен огромный альбом или часовая программа.</p>
             <p>
-              Музыкальный продукт может состоять из одной самостоятельной
-              композиции. А если вы нейромузыкант и у вас уже есть подходящий
-              готовый альбом или трек, возможно, нужный материал вообще не
-              придётся создавать заново. Можно подобрать подходящий поисковый
-              запрос и по-новому оформить музыку под эту тему.
+              Музыкальный продукт мог состоять из одной самостоятельной
+              композиции. Если автор – нейромузыкант и у него уже был подходящий
+              альбом или трек, материал не обязательно было создавать заново.
+              Можно было подобрать поисковый запрос и по-новому оформить музыку
+              под эту тему.
             </p>
             <p>
               Медитация, аффирмация или аудиопрактика тоже может быть небольшой
@@ -576,7 +586,7 @@ export default function OsenZvuchitPage() {
           className="mt-14 rounded-[30px] border border-[#e4d5f6] bg-[#faf7ff] px-5 py-8 sm:px-7 sm:py-9"
           aria-labelledby="final-cta-heading"
         >
-          <p className="text-sm font-semibold text-[#7042c5]">3–18 октября 2026 года</p>
+          <p className="text-sm font-semibold text-[#7042c5]">Продукты спринта</p>
           <h2
             id="final-cta-heading"
             className="mt-2 text-3xl font-semibold tracking-tight text-[#25135c]"
@@ -584,17 +594,16 @@ export default function OsenZvuchitPage() {
             Осень звучит
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-7 text-[#4a3d73] sm:text-[17px] sm:leading-8">
-            100 поисковых запросов уже ждут своих авторов. Выберите тему, которая
-            откликается именно вам, создайте новое аудио или по-новому откройте
-            уже созданную музыку.
+            Авторы выбрали темы, создали новое аудио или по-новому открыли уже
+            созданную музыку и опубликовали продукты в каталоге.
           </p>
           <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-[#4a3d73]">
             <span>Призовой фонд – 6 000 ₽</span>
-            <span>Розыгрыш – 19 октября 2026 года</span>
+            <span>100 поисковых запросов</span>
           </div>
           <div className="mt-7">
-            <Link href={SPRINT_HREF} className={primaryCtaClassName}>
-              Выбрать поисковый запрос
+            <Link href={OSEN_ZVUCHIT_CATALOG_HREF} className={primaryCtaClassName}>
+              Открыть в каталоге
             </Link>
           </div>
         </section>

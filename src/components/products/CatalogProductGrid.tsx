@@ -105,6 +105,7 @@ export default function CatalogProductGrid({
           access: current.access,
           class: current.class,
           sort: current.sort,
+          sprint: current.sprint,
           limit: current.limit || CATALOG_LISTING_PAGE_SIZE,
         },
         loadedIds,
@@ -374,6 +375,7 @@ export default function CatalogProductGrid({
           access: current.access,
           class: current.class,
           sort: current.sort,
+          sprint: current.sprint,
           limit: current.limit || CATALOG_LISTING_PAGE_SIZE,
           cursor,
         });

@@ -97,7 +97,10 @@ export function buildCatalogSuggestApiUrl(
 export function buildCatalogSearchResultsHref(
   rawQuery: string,
   topicKey: string | null,
-  listing?: Pick<CatalogHrefOptions, "section" | "access" | "class" | "kind" | "sort">,
+  listing?: Pick<
+    CatalogHrefOptions,
+    "section" | "access" | "class" | "kind" | "sort" | "sprint"
+  >,
 ): string {
   return buildCatalogHref({
     q: normalizeCatalogSearchQuery(rawQuery),
