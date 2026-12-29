@@ -138,18 +138,35 @@ export default function MaxAuthenticatedHome({
   const [listenArmed, setListenArmed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<MaxPrimaryTab>(() =>
-    resolveInitialMaxPrimaryTab(
+  const [activeTab, setActiveTab] = useState<MaxPrimaryTab>(() => {
+    if (
+      typeof window !== "undefined" &&
+      (window.location.pathname === "/sale" ||
+        new URLSearchParams(window.location.search).get("sale") === "1")
+    ) {
+      return "catalog";
+    }
+    return resolveInitialMaxPrimaryTab(
       initialStartTarget,
       Boolean(readMaxPromoTargetFromLocation()),
-    ),
-  );
+    );
+  });
   const [catalogTopicNavigation, setCatalogTopicNavigation] =
     useState<MaxCatalogTopicNavigationRequest | null>(null);
   const [promoTarget, setPromoTarget] = useState<MaxPromoTarget | null>(() =>
     initialMaxPromoTarget(initialStartTarget),
   );
   const [detailOrigin, setDetailOrigin] = useState<"catalog" | "library">("catalog");
+  const [saleMode, setSaleMode] = useState(() => {
+    if (typeof window === "undefined") {
+      return false;
+    }
+    return (
+      typeof window !== "undefined" &&
+      (window.location.pathname === "/sale" ||
+        new URLSearchParams(window.location.search).get("sale") === "1")
+    );
+  });
   const [playlistRequest, setPlaylistRequest] = useState<{
     id: number;
     slug: string;
@@ -505,9 +522,20 @@ export default function MaxAuthenticatedHome({
         </header>
       )}
       <div className="mx-auto max-w-lg" hidden={activeTab !== "catalog" || Boolean(promoTarget)}>
+        {!saleMode ? (
+          <button
+            type="button"
+            onClick={() => setSaleMode(true)}
+            className="mb-3 flex min-h-11 w-full items-center justify-center rounded-[18px] border border-[#eadff8] bg-[#faf6ff] px-4 text-sm font-medium text-[#7042c5]"
+          >
+            Новогодняя распродажа
+          </button>
+        ) : null}
         <MaxCatalogSearch
           onSelectProduct={openCatalogProduct}
           topicNavigationRequest={catalogTopicNavigation}
+          saleMode={saleMode}
+          onExitSale={() => setSaleMode(false)}
         />
       </div>
       {activeTab === "home" ? (
@@ -517,6 +545,10 @@ export default function MaxAuthenticatedHome({
             onListenFree={() => openCatalogFromHome({ section: null, access: "free" })}
             onSlideAction={applyGuestHomeSlide}
             onOpenSection={(section) => openCatalogFromHome({ section, access: "all" })}
+            onOpenSale={() => {
+              setSaleMode(true);
+              setActiveTab("catalog");
+            }}
             onOpenShelf={(shelfId) => openCatalogFromHome(homeShelfTarget(shelfId))}
             onSelectProduct={openHomeProduct}
           />

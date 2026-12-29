@@ -11,6 +11,8 @@ import {
   type ResolvedPromotion,
 } from "@/lib/pricing/types";
 import { formatRubles } from "@/lib/products/price-format";
+import { applySaleCampaignToResolvedPrice } from "@/lib/sale-campaign/apply";
+import { loadSaleCampaignSafe } from "@/lib/sale-campaign/load";
 
 type RpcRow = {
   is_free: boolean;
@@ -124,7 +126,31 @@ export async function resolvePracticePriceRpc(input: {
     return null;
   }
 
-  return attachPersonalTimerCopy(input.supabase, mapResolvedPriceRpcRow(row));
+  const mapped = await attachPersonalTimerCopy(
+    input.supabase,
+    mapResolvedPriceRpcRow(row),
+  );
+  const campaign = await loadSaleCampaignSafe(input.supabase);
+  const { data: practice } = await input.supabase
+    .from("practices")
+    .select("authors!practices_author_id_fkey(slug)")
+    .eq("id", input.practiceId)
+    .maybeSingle();
+  const authors = practice?.authors as
+    | { slug?: string }
+    | { slug?: string }[]
+    | null
+    | undefined;
+  const authorSlug = Array.isArray(authors)
+    ? authors[0]?.slug
+    : authors?.slug;
+
+  return applySaleCampaignToResolvedPrice({
+    resolved: mapped,
+    campaign,
+    authorSlug,
+    now: input.now,
+  });
 }
 
 async function attachPersonalTimerCopy(

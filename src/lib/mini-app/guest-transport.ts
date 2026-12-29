@@ -8,6 +8,7 @@ export type MiniAppCatalogListQuery = {
   access?: string;
   publicationClass?: string;
   sort?: string;
+  sale?: boolean;
 };
 
 export type MiniAppPlaybackAudioResult =

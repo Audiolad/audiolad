@@ -164,6 +164,7 @@ assert.equal(isMaxPlaybackPreviewPath(`${MAX_PLAYBACK_PREVIEW_PATH}/`), false);
 assert.equal(isMaxPlaybackPreviewPath("/api/max/playback"), false);
 
 assertMaxAction(MAX_HOSTNAME, "/", "rewrite_max_landing");
+assertMaxAction(MAX_HOSTNAME, "/sale", "rewrite_max_landing");
 assertMaxAction(MAX_HOSTNAME, MAX_SITE_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, "/robots.txt", "pass_through");
 assertMaxAction(MAX_HOSTNAME, "/sw.js", "pass_through");

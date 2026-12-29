@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -16,6 +16,7 @@ import {
   PLATFORM_SEARCH_CATALOG_URL_DEBOUNCE_MS,
   buildPlatformSearchCatalogHref,
   buildPlatformSearchClearHref,
+  listingBasePathFromPathname,
   readPlatformSearchListingFromParams,
   readPlatformSearchQueryFromParams,
   readPlatformSearchTopicFromParams,
@@ -32,13 +33,17 @@ export default function PlatformCatalogInlineSearch({
   density = "shell",
 }: PlatformCatalogInlineSearchProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const catalogUrlDebounceRef = useRef<number | null>(null);
   const isInternalCatalogNavRef = useRef(false);
 
   const urlQuery = readPlatformSearchQueryFromParams(searchParams);
   const activeTopicKey = readPlatformSearchTopicFromParams(searchParams);
-  const listingState = readPlatformSearchListingFromParams(searchParams);
+  const listingState = {
+    ...readPlatformSearchListingFromParams(searchParams),
+    basePath: listingBasePathFromPathname(pathname),
+  };
 
   const [inputValue, setInputValue] = useState(urlQuery);
 
@@ -65,9 +70,11 @@ export default function PlatformCatalogInlineSearch({
       activeTopicKey,
       listingState,
     );
+    const listingBase =
+      listingState.basePath === "/sale" ? "/sale" : "/catalog";
     const currentHref = searchParams.toString()
-      ? `/catalog?${searchParams.toString()}`
-      : "/catalog";
+      ? `${listingBase}?${searchParams.toString()}`
+      : listingBase;
 
     if (nextHref === currentHref) {
       return;

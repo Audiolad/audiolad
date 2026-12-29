@@ -44,8 +44,13 @@ function CatalogCardCopy({ product }: { product: MaxCatalogProduct }) {
         {product.authorName || "\u00a0"}
       </p>
       {!product.isFree ? (
-        <p className="mt-1 whitespace-nowrap text-xs font-semibold leading-4 text-[#7042c5]">
-          {product.priceLabel}
+        <p className="mt-1 whitespace-nowrap text-xs leading-4">
+          {product.compareAtPriceLabel ? (
+            <span className="mr-1.5 font-medium text-[#9a8bb8] line-through">
+              {product.compareAtPriceLabel}
+            </span>
+          ) : null}
+          <span className="font-semibold text-[#7042c5]">{product.priceLabel}</span>
         </p>
       ) : null}
     </div>

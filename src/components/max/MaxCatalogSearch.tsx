@@ -20,7 +20,9 @@ import MaxCatalogProductCard from "@/components/max/MaxCatalogProductCard";
 import MaxCatalogProductSort from "@/components/max/MaxCatalogProductSort";
 import MaxCatalogSections from "@/components/max/MaxCatalogSections";
 import MaxCatalogTopicsSheet from "@/components/max/MaxCatalogTopicsSheet";
+import SaleCampaignBanner from "@/components/sale/SaleCampaignBanner";
 import type { CatalogPublicSort } from "@/lib/catalog/listing-filters";
+import { fallbackSaleCampaign } from "@/lib/sale-campaign/load";
 
 /** Matches ordinary catalog URL debounce without importing catalog routing. */
 const MAX_CATALOG_SEARCH_DEBOUNCE_MS = 300;
@@ -77,6 +79,8 @@ export type MaxCatalogTopicNavigationRequest = {
 type MaxCatalogSearchProps = {
   onSelectProduct: (product: MaxCatalogProduct) => void;
   topicNavigationRequest?: MaxCatalogTopicNavigationRequest | null;
+  saleMode?: boolean;
+  onExitSale?: () => void;
 };
 
 function SearchIcon() {
@@ -129,6 +133,7 @@ function buildMaxCatalogRequestBody(input: {
   access?: CatalogAccessFilter;
   publicationClass?: CatalogClassFilter;
   sort?: CatalogPublicSort;
+  sale?: boolean;
 }): string {
   const body: {
     initData: string;
@@ -138,6 +143,7 @@ function buildMaxCatalogRequestBody(input: {
     access?: CatalogAccessFilter;
     class?: CatalogClassFilter;
     sort?: CatalogPublicSort;
+    sale?: boolean;
   } = { initData: input.initData };
 
   if (input.query) body.query = input.query;
@@ -150,6 +156,9 @@ function buildMaxCatalogRequestBody(input: {
   if (input.sort && input.sort !== "new") {
     body.sort = input.sort;
   }
+  if (input.sale) {
+    body.sale = true;
+  }
 
   return JSON.stringify(body);
 }
@@ -157,6 +166,8 @@ function buildMaxCatalogRequestBody(input: {
 export default function MaxCatalogSearch({
   onSelectProduct,
   topicNavigationRequest = null,
+  saleMode = false,
+  onExitSale,
 }: MaxCatalogSearchProps) {
   const guestTransport = useMiniAppGuestTransport();
   const inputId = useId();
@@ -263,6 +274,7 @@ export default function MaxCatalogSearch({
               access,
               publicationClass,
               sort: catalogSortRef.current,
+              sale: saleMode,
             },
             controller.signal,
           );
@@ -299,6 +311,7 @@ export default function MaxCatalogSearch({
             access,
             publicationClass,
             sort: catalogSortRef.current,
+            sale: saleMode,
           }),
           cache: "no-store",
           signal: controller.signal,
@@ -520,7 +533,7 @@ export default function MaxCatalogSearch({
       try {
         if (guestTransport) {
           const guest = await guestTransport.postCatalog(
-            { sort: catalogSortRef.current },
+            { sort: catalogSortRef.current, sale: saleMode },
             controller.signal,
           );
           if (requestId !== requestGenerationRef.current || controller.signal.aborted) {
@@ -547,6 +560,7 @@ export default function MaxCatalogSearch({
           body: buildMaxCatalogRequestBody({
             initData,
             sort: catalogSortRef.current,
+            sale: saleMode,
           }),
           cache: "no-store",
           signal: controller.signal,
@@ -588,7 +602,7 @@ export default function MaxCatalogSearch({
       try {
         if (guestTransport) {
           const guest = await guestTransport.postCatalog(
-            { section, sort: catalogSortRef.current },
+            { section, sort: catalogSortRef.current, sale: saleMode },
             controller.signal,
           );
           if (requestId !== requestGenerationRef.current || controller.signal.aborted) {
@@ -620,6 +634,7 @@ export default function MaxCatalogSearch({
             initData,
             section,
             sort: catalogSortRef.current,
+            sale: saleMode,
           }),
           cache: "no-store",
           signal: controller.signal,
@@ -683,6 +698,7 @@ export default function MaxCatalogSearch({
               access,
               publicationClass,
               sort: catalogSortRef.current,
+              sale: saleMode,
             },
             controller.signal,
           );
@@ -737,6 +753,7 @@ export default function MaxCatalogSearch({
             access,
             publicationClass,
             sort: catalogSortRef.current,
+            sale: saleMode,
           }),
           cache: "no-store",
           signal: controller.signal,
@@ -927,7 +944,7 @@ export default function MaxCatalogSearch({
       try {
         if (guestTransport) {
           const guest = await guestTransport.postCatalog(
-            { sort: catalogSortRef.current },
+            { sort: catalogSortRef.current, sale: saleMode },
             controller.signal,
           );
           if (requestId !== requestGenerationRef.current || controller.signal.aborted) {
@@ -949,6 +966,7 @@ export default function MaxCatalogSearch({
           body: buildMaxCatalogRequestBody({
             initData,
             sort: catalogSortRef.current,
+            sale: saleMode,
           }),
           cache: "no-store",
           signal: controller.signal,
@@ -968,7 +986,7 @@ export default function MaxCatalogSearch({
     })();
 
     return () => controller.abort();
-  }, [guestTransport]);
+  }, [guestTransport, saleMode]);
 
   useEffect(() => {
     return () => {
@@ -1088,6 +1106,20 @@ export default function MaxCatalogSearch({
 
   return (
     <>
+      {saleMode ? (
+        <div className="mb-3">
+          <SaleCampaignBanner campaign={fallbackSaleCampaign()} />
+          {onExitSale ? (
+            <button
+              type="button"
+              onClick={onExitSale}
+              className="mt-2 min-h-11 text-sm font-medium text-[#7042c5]"
+            >
+              Весь каталог
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div
         data-max-catalog-sticky-chrome
         className="sticky top-0 z-[5] -mx-4 bg-[#faf8ff] px-4 pt-4 pb-2"

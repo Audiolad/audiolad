@@ -26,6 +26,7 @@ export type CatalogListingStateInput = {
   class?: string | null;
   sort?: string | null;
   sprint?: string | null;
+  basePath?: "/catalog" | "/sale" | null;
 };
 
 export function buildCatalogListingHref(
@@ -39,6 +40,7 @@ export function buildCatalogListingHref(
     class: input.class,
     sort: input.sort,
     sprint: input.sprint,
+    sale: input.basePath === "/sale",
   });
   const params = new URLSearchParams();
 
@@ -71,5 +73,6 @@ export function buildCatalogListingHref(
   }
 
   const search = params.toString();
-  return search ? `/catalog?${search}` : "/catalog";
+  const basePath = input.basePath === "/sale" ? "/sale" : "/catalog";
+  return search ? `${basePath}?${search}` : basePath;
 }

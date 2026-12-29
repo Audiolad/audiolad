@@ -36,6 +36,7 @@ type MaxHomeScreenProps = {
   onListenFree: () => void;
   onSlideAction: (slideId: string) => void;
   onOpenSection: (section: PublicCatalogSection) => void;
+  onOpenSale?: () => void;
   onOpenShelf: (shelfId: MaxHomeShelfId) => void;
   onSelectProduct: (product: MaxCatalogProduct) => void;
   closing?: ReactNode;
@@ -60,6 +61,7 @@ export function MaxHomeScreen({
   onListenFree,
   onSlideAction,
   onOpenSection,
+  onOpenSale,
   onOpenShelf,
   onSelectProduct,
   closing,
@@ -126,6 +128,16 @@ export function MaxHomeScreen({
         </div>
       </nav>
 
+      {onOpenSale ? (
+        <button
+          type="button"
+          onClick={onOpenSale}
+          className="mt-4 flex min-h-11 w-full items-center justify-center rounded-[18px] border border-[#eadff8] bg-[#faf6ff] px-4 text-sm font-medium text-[#7042c5]"
+        >
+          Новогодняя распродажа
+        </button>
+      ) : null}
+
       {status === "loading" ? (
         <p className="mt-6 text-sm text-[#6c5d94]">Собираем подборки…</p>
       ) : null}
@@ -177,6 +189,7 @@ export default function MaxHome({
   onListenFree,
   onSlideAction,
   onOpenSection,
+  onOpenSale,
   onOpenShelf,
   onSelectProduct,
   closing,
@@ -234,6 +247,7 @@ export default function MaxHome({
       onListenFree={onListenFree}
       onSlideAction={onSlideAction}
       onOpenSection={onOpenSection}
+      onOpenSale={onOpenSale}
       onOpenShelf={onOpenShelf}
       onSelectProduct={onSelectProduct}
       closing={closing}

@@ -25,6 +25,7 @@ export async function GET(request: Request) {
     kind: searchParams.get("kind"),
     sort: searchParams.get("sort"),
     sprint: searchParams.get("sprint"),
+    sale: searchParams.get("sale"),
     cursor: searchParams.get("cursor"),
     limit: searchParams.get("limit"),
   });

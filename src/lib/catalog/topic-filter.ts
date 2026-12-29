@@ -124,6 +124,7 @@ export type CatalogHrefOptions = {
   kind?: string | null;
   sort?: string | null;
   sprint?: string | null;
+  basePath?: "/catalog" | "/sale" | null;
 };
 
 const CATALOG_SEARCH_HREF_MAX_LENGTH = 100;
@@ -211,8 +212,9 @@ export function buildCatalogHref(options?: CatalogHrefOptions): string {
   }
 
   const query = params.toString();
+  const basePath = options?.basePath === "/sale" ? "/sale" : "/catalog";
 
-  return query ? `/catalog?${query}` : "/catalog";
+  return query ? `${basePath}?${query}` : basePath;
 }
 
 export function buildCatalogTopicHref(

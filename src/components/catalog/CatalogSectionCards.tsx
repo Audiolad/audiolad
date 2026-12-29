@@ -14,7 +14,7 @@ type CatalogSectionCardsProps = {
   activeSection: PublicCatalogSection | null;
   query: Pick<
     CatalogHrefOptions,
-    "q" | "topic" | "access" | "class" | "sort" | "sprint"
+    "q" | "topic" | "access" | "class" | "sort" | "sprint" | "basePath"
   >;
 };
 
