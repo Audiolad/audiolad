@@ -1177,12 +1177,16 @@ export default function MaxCatalogSearch({
         </div>
       </div>
 
-      <MaxCatalogSections
-        activeSection={activeSection}
-        onSelectSection={selectSection}
-      />
+      {saleMode ? null : (
+        <>
+          <MaxCatalogSections
+            activeSection={activeSection}
+            onSelectSection={selectSection}
+          />
 
-      <MaxCatalogProductSort sort={catalogSort} onChange={applyCatalogSort} />
+          <MaxCatalogProductSort sort={catalogSort} onChange={applyCatalogSort} />
+        </>
+      )}
 
       {searchStatus === "searching" ? (
         <p className="mt-3 text-sm text-[#6c5d94]">Ищем…</p>

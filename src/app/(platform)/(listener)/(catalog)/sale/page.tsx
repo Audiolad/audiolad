@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import CatalogProductSort from "@/components/catalog/CatalogProductSort";
-import CatalogSectionCards from "@/components/catalog/CatalogSectionCards";
 import CatalogProductGrid from "@/components/products/CatalogProductGrid";
 import SaleCampaignBanner from "@/components/sale/SaleCampaignBanner";
 import {
@@ -153,30 +151,6 @@ export default async function SalePage({ searchParams }: SalePageProps) {
   return (
     <>
       <SaleCampaignBanner campaign={campaign} now={now} />
-
-      <div className="mt-4">
-        <CatalogSectionCards
-          activeSection={listingQuery.section}
-          query={{
-            q: searchQuery || null,
-            topic: activeTopicParam,
-            access: "paid",
-            class: resolvedListingQuery.class,
-            sort: resolvedListingQuery.sort,
-            basePath: "/sale",
-          }}
-        />
-      </div>
-
-      <CatalogProductSort
-        query={searchQuery}
-        topic={activeTopicParam}
-        section={listingQuery.section}
-        access="paid"
-        class={resolvedListingQuery.class}
-        sort={resolvedListingQuery.sort}
-        basePath="/sale"
-      />
 
       {isSearchActive ? (
         <section className="mt-5" aria-labelledby="sale-search-results-heading">
