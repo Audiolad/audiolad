@@ -562,7 +562,6 @@ export default function MaxAuthenticatedHome({
           onSelectProduct={openCatalogProduct}
           topicNavigationRequest={catalogTopicNavigation}
           saleMode={saleMode}
-          onExitSale={() => setSaleMode(false)}
         />
       </div>
       {activeTab === "home" ? (
