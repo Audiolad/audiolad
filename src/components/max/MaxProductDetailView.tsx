@@ -13,6 +13,9 @@ import MaxAuthorAppreciation from "@/components/max/MaxAuthorAppreciation";
 import MaxProductRating from "@/components/max/MaxProductRating";
 import MaxProductHeartButton from "@/components/max/MaxProductHeartButton";
 import MaxProductLegalFooter from "@/components/max/MaxProductLegalFooter";
+import MaxProductBuyButton, {
+  MaxProductPurchaseLegalNote,
+} from "@/components/max/MaxProductBuyButton";
 import MaxProductShareButton from "@/components/max/MaxProductShareButton";
 import MiniAppGuestRating from "@/components/mini-app/MiniAppGuestRating";
 import MiniAppNextStep from "@/components/mini-app/MiniAppNextStep";
@@ -49,10 +52,23 @@ type MaxProductDetailViewProps = {
   /** Unlinked MAX guest: blocks stay visible, writes go through the login/link action. */
   guestMode?: boolean;
   onRequestLogin?: () => void;
+  onReturnFromPayment?: () => void;
   trackPlayback: MaxProductTrackPlayback;
 };
 
 const MAX_RATING_GUEST_COPY = "Оценки сохраняются в аккаунте АудиоЛад. Войдите, чтобы оценить.";
+
+function formatMaxPromotionUntil(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 function noopLogin() {}
 
@@ -81,8 +97,10 @@ export default function MaxProductDetailView({
   onOpenTopic,
   guestMode = false,
   onRequestLogin,
+  onReturnFromPayment,
   trackPlayback,
 }: MaxProductDetailViewProps) {
+  const showBuy = !product.isFree && !product.owned;
   const requestLogin = onRequestLogin ?? noopLogin;
   const playableTrackIds = new Set(trackPlayback.playableTrackIds);
   const slides: CatalogSlide[] = product.gallery.map((slide, index) => ({
@@ -143,17 +161,51 @@ export default function MaxProductDetailView({
             </p>
           ) : null}
           {!product.isFree ? (
-            <p className="mt-3 text-[22px] font-semibold leading-tight text-[#25135c]" data-max-product-price="">
-              {product.priceLabel}
-            </p>
+            product.compareAtPriceLabel ? (
+              <div className="mt-3" data-max-product-price="" data-product-price-offer="promo">
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="text-[21px] text-[#7d70a2] line-through">
+                    {product.compareAtPriceLabel}
+                  </span>
+                  <span className="text-[22px] font-semibold leading-tight text-[#25135c]">
+                    {product.priceLabel}
+                  </span>
+                </p>
+                {formatMaxPromotionUntil(product.promotionEndsAt) ? (
+                  <p className="mt-2 text-sm text-[#7d70a2]">
+                    Акция до {formatMaxPromotionUntil(product.promotionEndsAt)}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className="mt-3 text-[22px] font-semibold leading-tight text-[#25135c]" data-max-product-price="">
+                {product.priceLabel}
+              </p>
+            )
           ) : null}
           <div className="practice-product-hero__cta shrink-0">
-            <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="min-w-0 flex-1">{listenSlot}</div>
-              <PracticeHeroListenMetric
-                qualifiedListenCount={product.qualifiedListenCount}
-              />
+            <div
+              data-practice-hero-actions
+              className="mt-4 flex flex-wrap items-start gap-3"
+            >
+              {showBuy ? (
+                <MaxProductBuyButton
+                  authorSlug={authorSlug}
+                  productSlug={productSlug}
+                  priceMinor={product.priceMinor}
+                  guestMode={guestMode}
+                  onRequestLogin={requestLogin}
+                  onReturnFromPayment={onReturnFromPayment}
+                />
+              ) : null}
+              <div className="flex min-w-0 flex-col gap-2">
+                {listenSlot}
+                <PracticeHeroListenMetric
+                  qualifiedListenCount={product.qualifiedListenCount}
+                />
+              </div>
             </div>
+            {showBuy ? <MaxProductPurchaseLegalNote /> : null}
           </div>
         </FeaturedProductCard>
       </section>

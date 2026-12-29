@@ -88,6 +88,9 @@ assert.doesNotMatch(catalogBlock, /priceLabel !== "Подарок"/);
 assert.match(detailSource, /product\.formatLabel/);
 assert.match(detailSource, /!product\.isFree/);
 assert.match(detailSource, /product\.priceLabel/);
+assert.match(detailSource, /product\.compareAtPriceLabel/);
+assert.match(detailSource, /line-through/);
+assert.match(detailSource, /Акция до/);
 assert.doesNotMatch(`${readyBlock}\n${detailSource}`, /priceLabel !== "Подарок"/);
 assert.doesNotMatch(`${readyBlock}\n${detailSource}`, /Ещё от автора/);
 assert.match(detailSource, /product\.recommendationsTitle/);
@@ -120,6 +123,7 @@ const fieldOrder = [
   "product.metaLine",
   "product.isFree",
   "product.priceLabel",
+  "MaxProductBuyButton",
   "listenSlot",
   "MaxProductRating",
   "product.appreciation",

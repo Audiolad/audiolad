@@ -13,6 +13,7 @@ import {
   isMaxRatingPath,
   isMaxListenStatsPath,
   isMaxAppreciationPath,
+  isMaxCheckoutPath,
   isMaxHostname,
   isMaxLibraryPath,
   isMaxLibrarySavePath,
@@ -91,6 +92,7 @@ export function resolveMaxProxyAction(
       isMaxRatingPath(pathname) ||
       isMaxListenStatsPath(pathname) ||
       isMaxAppreciationPath(pathname) ||
+      isMaxCheckoutPath(pathname) ||
       isMaxPlaybackSessionPath(pathname) ||
       isMaxPlaybackAudioPath(pathname) ||
       isMaxPlaybackPreviewPath(pathname))

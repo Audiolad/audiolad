@@ -17,6 +17,11 @@ import {
   listSavedPracticeIds,
 } from "@/lib/library/saves";
 import { resolveMiniAppNextStep } from "@/lib/mini-app/next-step";
+import { resolveProductAccess } from "@/lib/products/access";
+import { formatRubles } from "@/lib/products/price-format";
+import { rublesToMinor } from "@/lib/pricing/money";
+import { resolvePracticePriceRpc } from "@/lib/pricing/rpc";
+import { PRICE_SURFACES } from "@/lib/pricing/types";
 import { getProductCoverDisplayUrl } from "@/lib/products/cover-display";
 import {
   getPublishedCatalogProducts,
@@ -274,6 +279,50 @@ export async function getMaxPublishedProduct(
       }
     }
 
+    let owned = false;
+    if (userId && !product.isFree) {
+      try {
+        const access = await resolveProductAccess(service, practice, userId);
+        owned = access.canListen;
+      } catch {
+        owned = false;
+      }
+    }
+
+    let priceLabel = product.priceLabel;
+    let compareAtPriceLabel = product.compareAtPriceLabel ?? null;
+    let priceMinor: number | null = null;
+    let promotionEndsAt: string | null = null;
+    if (!product.isFree) {
+      try {
+        const resolved = await resolvePracticePriceRpc({
+          supabase: service,
+          practiceId: practice.id,
+          surface: PRICE_SURFACES.PRODUCT,
+          userId,
+        });
+        if (resolved && !resolved.isFree && resolved.finalPrice > 0) {
+          priceLabel = formatRubles(resolved.finalPrice);
+          priceMinor = resolved.finalPriceMinor;
+          if (resolved.finalPrice < resolved.basePrice) {
+            compareAtPriceLabel = formatRubles(resolved.basePrice);
+            promotionEndsAt = resolved.promotion?.endsAt ?? null;
+          } else {
+            compareAtPriceLabel = null;
+          }
+        }
+      } catch {
+        // Keep the catalog listing labels if the checkout resolver is unavailable.
+      }
+    }
+    if (priceMinor === null && !product.isFree && typeof product.price === "number") {
+      try {
+        priceMinor = rublesToMinor(product.price);
+      } catch {
+        priceMinor = null;
+      }
+    }
+
     let qualifiedListenCount = 0;
     try {
       const metrics = await loadCatalogListingSortMetrics(
@@ -304,8 +353,12 @@ export async function getMaxPublishedProduct(
           formatMeta: product.statsLabel,
           authorName,
         }),
-        priceLabel: product.priceLabel,
+        priceLabel,
+        compareAtPriceLabel,
+        priceMinor,
+        promotionEndsAt,
         isFree: product.isFree,
+        owned,
         qualifiedListenCount,
         gallery: (product.gallery ?? []).map((slide) => ({
           id: slide.id,

@@ -85,6 +85,23 @@ assert.equal(
 assert.equal(detail?.practiceId, null);
 assert.equal(detail?.isSaved, false);
 assert.equal(detail?.metaLine, "Автор · 12 мин");
+assert.equal(detail?.compareAtPriceLabel, null);
+assert.equal(detail?.priceMinor, null);
+assert.equal(detail?.owned, false);
+const saleDetail = readMaxProductDetail({
+  ...detail,
+  priceLabel: "100 ₽",
+  compareAtPriceLabel: "199 ₽",
+  promotionEndsAt: "2026-12-31T18:00:00.000Z",
+  priceMinor: 10000,
+  isFree: false,
+  owned: false,
+});
+assert.equal(saleDetail?.compareAtPriceLabel, "199 ₽");
+assert.equal(saleDetail?.priceLabel, "100 ₽");
+assert.equal(saleDetail?.priceMinor, 10000);
+assert.equal(saleDetail?.promotionEndsAt, "2026-12-31T18:00:00.000Z");
+assert.equal(saleDetail?.owned, false);
 assert.equal(detail?.recommendationsTitle, "Рекомендации автора");
 assert.equal(detail?.topics[0].title, "Сон");
 assert.equal(detail?.rating.aggregate.ratingCount, 2);

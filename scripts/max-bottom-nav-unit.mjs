@@ -138,8 +138,8 @@ assert.match(
   /setPlayback\(\{ status: "idle" \}\); setDetail\(\{ status: "idle" \}\); setSelected\(null\)/,
 );
 assert.match(selectFn, /setActiveTab\(next\)/);
-assert.match(home, /\}, \[selected\]\)/);
-assert.match(home, /\}, \[detail\.status, selected\]\)/);
+assert.match(home, /\}, \[selected, accessRefresh\]\)/);
+assert.match(home, /\}, \[detail\.status, selected, accessRefresh\]\)/);
 assert.match(home, /controller\.abort\(\)/);
 assert.match(hook, /audio\.pause\(\)/);
 assert.match(hook, /return \(\) => \{\s*invalidatePlayback\(\);\s*\};/);

@@ -67,6 +67,12 @@ export const MAX_LISTEN_STATS_PATH = "/api/max/listen-stats";
  */
 export const MAX_APPRECIATION_PATH = "/api/max/appreciation";
 
+/**
+ * HMAC-verify linked MAX identity, then start the canonical practice checkout.
+ * Price comes from create_practice_order. Returns a payment link only.
+ */
+export const MAX_CHECKOUT_PATH = "/api/max/checkout";
+
 /** HMAC-verify linked MAX identity, then return a playable session if entitled. */
 export const MAX_PLAYBACK_SESSION_PATH = "/api/max/playback/session";
 
@@ -145,6 +151,10 @@ export function isMaxListenStatsPath(pathname: string): boolean {
 
 export function isMaxAppreciationPath(pathname: string): boolean {
   return pathname === MAX_APPRECIATION_PATH;
+}
+
+export function isMaxCheckoutPath(pathname: string): boolean {
+  return pathname === MAX_CHECKOUT_PATH;
 }
 
 export function isMaxPlaybackSessionPath(pathname: string): boolean {

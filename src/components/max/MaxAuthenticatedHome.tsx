@@ -9,8 +9,8 @@ import type {
 } from "@/lib/catalog/listing-contract";
 import AudioladHorizontalLogo from "@/components/brand/AudioladHorizontalLogo";
 import {
-  FEATURED_CARD_ACTIONS_CLASS,
   FEATURED_CARD_PRIMARY_CTA_CLASS,
+  FEATURED_CARD_SECONDARY_CTA_CLASS,
 } from "@/components/home/FeaturedProductCard";
 import { PlayIcon } from "@/components/home/HomeIcons";
 import MaxAudioPlayer from "@/components/max/MaxAudioPlayer";
@@ -138,6 +138,7 @@ export default function MaxAuthenticatedHome({
   const [detail, setDetail] = useState<MaxProductDetailState>(() =>
     initialStartTarget?.kind === "product" ? { status: "loading" } : { status: "idle" },
   );
+  const [accessRefresh, setAccessRefresh] = useState(0);
   const [playback, setPlayback] = useState<MaxPlaybackState>(() =>
     initialStartTarget?.kind === "product" ? { status: "loading" } : { status: "idle" },
   );
@@ -390,7 +391,7 @@ export default function MaxAuthenticatedHome({
       })
       .catch(() => { if (!controller.signal.aborted) setDetail({ status: "error" }); });
     return () => controller.abort();
-  }, [selected]);
+  }, [selected, accessRefresh]);
 
   useEffect(() => {
     if (!selected || detail.status !== "ready") {
@@ -445,7 +446,7 @@ export default function MaxAuthenticatedHome({
         if (!controller.signal.aborted) setPlayback({ status: "error" });
       });
     return () => controller.abort();
-  }, [detail.status, selected]);
+  }, [detail.status, selected, accessRefresh]);
 
   function applyGuestHomeSlide(slideId: string) {
     const action = resolveMaxGuestHomeSlideAction(slideId);
@@ -654,6 +655,7 @@ export default function MaxAuthenticatedHome({
               onOpenTopic={openCatalogTopic}
               guestMode={guestMode}
               onRequestLogin={onRequestLogin}
+              onReturnFromPayment={() => setAccessRefresh((value) => value + 1)}
               listenSlot={
                 <>
                   {playback.status === "loading" ? (
@@ -760,14 +762,15 @@ export default function MaxAuthenticatedHome({
                   playback.status !== "preview_unavailable" &&
                   playback.status !== "no_audio" &&
                   playback.status !== "error" ? (
-                    <div
-                      data-practice-hero-actions
-                      className={`${FEATURED_CARD_ACTIONS_CLASS} practice-product-hero__actions`}
-                    >
+                    <div className="practice-product-hero__actions">
                       <button
                         type="button"
                         onClick={startListening}
-                        className={FEATURED_CARD_PRIMARY_CTA_CLASS}
+                        className={
+                          detail.product.isFree || detail.product.owned
+                            ? FEATURED_CARD_PRIMARY_CTA_CLASS
+                            : FEATURED_CARD_SECONDARY_CTA_CLASS
+                        }
                       >
                         <PlayIcon />
                         {playback.status === "ready" && playback.session.playbackMode === "preview"

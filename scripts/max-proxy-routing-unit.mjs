@@ -23,6 +23,7 @@ import {
   isMaxRatingPath,
   isMaxListenStatsPath,
   isMaxAppreciationPath,
+  isMaxCheckoutPath,
   isMaxLibraryPath,
   isMaxLibrarySavePath,
   isMaxProfilePath,
@@ -46,6 +47,7 @@ import {
   MAX_RATING_PATH,
   MAX_LISTEN_STATS_PATH,
   MAX_APPRECIATION_PATH,
+  MAX_CHECKOUT_PATH,
   MAX_LIBRARY_PATH,
   MAX_LIBRARY_SAVE_PATH,
   MAX_PROFILE_PATH,
@@ -156,6 +158,8 @@ assert.equal(isMaxListenStatsPath(MAX_LISTEN_STATS_PATH), true);
 assert.equal(isMaxListenStatsPath(`${MAX_LISTEN_STATS_PATH}/`), false);
 assert.equal(isMaxAppreciationPath(MAX_APPRECIATION_PATH), true);
 assert.equal(isMaxAppreciationPath(`${MAX_APPRECIATION_PATH}/`), false);
+assert.equal(isMaxCheckoutPath(MAX_CHECKOUT_PATH), true);
+assert.equal(isMaxCheckoutPath(`${MAX_CHECKOUT_PATH}/`), false);
 assert.equal(isMaxPlaybackSessionPath(MAX_PLAYBACK_SESSION_PATH), true);
 assert.equal(isMaxPlaybackSessionPath(`${MAX_PLAYBACK_SESSION_PATH}/`), false);
 assert.equal(isMaxPlaybackAudioPath(MAX_PLAYBACK_AUDIO_PATH), true);
@@ -190,6 +194,7 @@ assertMaxAction(MAX_HOSTNAME, MAX_PROMO_ANALYTICS_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_RATING_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_LISTEN_STATS_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_APPRECIATION_PATH, "pass_through");
+assertMaxAction(MAX_HOSTNAME, MAX_CHECKOUT_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_PLAYBACK_SESSION_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_PLAYBACK_AUDIO_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_PLAYBACK_PREVIEW_PATH, "pass_through");
@@ -217,6 +222,7 @@ assertMaxAction(MAX_HOSTNAME, `${MAX_PROMO_ANALYTICS_PATH}/`, "not_found");
 assertMaxAction(MAX_HOSTNAME, `${MAX_RATING_PATH}/`, "not_found");
 assertMaxAction(MAX_HOSTNAME, `${MAX_LISTEN_STATS_PATH}/`, "not_found");
 assertMaxAction(MAX_HOSTNAME, `${MAX_APPRECIATION_PATH}/`, "not_found");
+assertMaxAction(MAX_HOSTNAME, `${MAX_CHECKOUT_PATH}/`, "not_found");
 assertMaxAction(MAX_HOSTNAME, "/api/max/rating/extra", "not_found");
 assertMaxAction(MAX_HOSTNAME, "/api/max/appreciation/extra", "not_found");
 assertMaxAction(MAX_HOSTNAME, `${MAX_PLAYBACK_SESSION_PATH}/`, "not_found");
