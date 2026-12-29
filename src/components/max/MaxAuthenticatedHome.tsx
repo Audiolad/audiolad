@@ -96,7 +96,13 @@ function initialMaxPromoTarget(
       promoSlug: startTarget.promoSlug,
     };
   }
-  if (startTarget?.kind === "product" || startTarget?.kind === "playlist") return null;
+  if (
+    startTarget?.kind === "product" ||
+    startTarget?.kind === "playlist" ||
+    startTarget?.kind === "sale"
+  ) {
+    return null;
+  }
   return readMaxPromoTargetFromLocation();
 }
 
@@ -139,6 +145,9 @@ export default function MaxAuthenticatedHome({
   const [playing, setPlaying] = useState(false);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MaxPrimaryTab>(() => {
+    if (initialStartTarget?.kind === "sale") {
+      return "catalog";
+    }
     if (
       typeof window !== "undefined" &&
       (window.location.pathname === "/sale" ||
@@ -158,13 +167,15 @@ export default function MaxAuthenticatedHome({
   );
   const [detailOrigin, setDetailOrigin] = useState<"catalog" | "library">("catalog");
   const [saleMode, setSaleMode] = useState(() => {
+    if (initialStartTarget?.kind === "sale") {
+      return true;
+    }
     if (typeof window === "undefined") {
       return false;
     }
     return (
-      typeof window !== "undefined" &&
-      (window.location.pathname === "/sale" ||
-        new URLSearchParams(window.location.search).get("sale") === "1")
+      window.location.pathname === "/sale" ||
+      new URLSearchParams(window.location.search).get("sale") === "1"
     );
   });
   const [playlistRequest, setPlaylistRequest] = useState<{
@@ -210,6 +221,21 @@ export default function MaxAuthenticatedHome({
           authorSlug: initialStartTarget.authorSlug,
           slug: initialStartTarget.productSlug,
         });
+        return;
+      }
+
+      if (initialStartTarget?.kind === "sale") {
+        setSelected(null);
+        setPromoTarget(null);
+        pendingPlayRef.current = false;
+        pendingTrackIndexRef.current = null;
+        setListenArmed(false);
+        setPlaying(false);
+        setActiveTrackId(null);
+        setDetail({ status: "idle" });
+        setPlayback({ status: "idle" });
+        setSaleMode(true);
+        setActiveTab("catalog");
         return;
       }
 

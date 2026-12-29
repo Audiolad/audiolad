@@ -57,6 +57,10 @@ export async function resolveMaxStartTarget(
   const parsed = parseMaxStartPayload(payload);
   if (!parsed) return null;
 
+  if (parsed.kind === "sale") {
+    return { kind: "sale" };
+  }
+
   if (parsed.kind === "product") {
     const found = await resolvePublishedDirectLinkProductById(parsed.practiceId);
     if (!found.ok || !found.target) return null;

@@ -10,6 +10,7 @@ import {
   buildMaxPromoDeepLink,
   buildMaxProductStartPayload,
   buildMaxPromoStartPayload,
+  buildMaxSaleDeepLink,
   parseMaxStartPayload,
   readMaxResolvedStartTarget,
   resolveMaxPlaylistEditorLink,
@@ -136,6 +137,18 @@ for (const [label, overrides] of [
 }
 
 assert.equal(MAX_MINI_APP_BOT_NAME, "id507305817690_1_bot");
+assert.equal(
+  buildMaxSaleDeepLink(),
+  "https://max.ru/id507305817690_1_bot?startapp=sale",
+);
+assert.deepEqual(parseMaxStartPayload("sale"), { kind: "sale" });
+assert.deepEqual(parseMaxStartPayload(" SALE "), { kind: "sale" });
+assert.deepEqual(parseMaxStartPayload("new-year-2026"), { kind: "sale" });
+assert.equal(parseMaxStartPayload("sale_extra"), null);
+assert.equal(parseMaxStartPayload("sales"), null);
+assert.deepEqual(readMaxResolvedStartTarget({ kind: "sale" }), { kind: "sale" });
+assert.deepEqual(await resolveMaxStartTarget("sale"), { kind: "sale" });
+assert.deepEqual(await resolveMaxStartTarget("new-year-2026"), { kind: "sale" });
 assert.equal(
   buildMaxProductStartPayload(productId),
   "p_11111111111141118111111111111111",
