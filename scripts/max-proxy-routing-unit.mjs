@@ -24,6 +24,7 @@ import {
   isMaxListenStatsPath,
   isMaxAppreciationPath,
   isMaxLibraryPath,
+  isMaxLibrarySavePath,
   isMaxProfilePath,
   isMaxHostname,
   isMaxSessionLinkPath,
@@ -46,6 +47,7 @@ import {
   MAX_LISTEN_STATS_PATH,
   MAX_APPRECIATION_PATH,
   MAX_LIBRARY_PATH,
+  MAX_LIBRARY_SAVE_PATH,
   MAX_PROFILE_PATH,
   MAX_SESSION_LINK_PATH,
   MAX_SESSION_UNLINK_PATH,
@@ -180,6 +182,9 @@ assertMaxAction(MAX_HOSTNAME, MAX_PLAYLISTS_DETAIL_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_CATALOG_TOPICS_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_HOME_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_PRODUCT_PATH, "pass_through");
+assert.equal(isMaxLibrarySavePath(MAX_LIBRARY_SAVE_PATH), true);
+assertMaxAction(MAX_HOSTNAME, MAX_LIBRARY_SAVE_PATH, "pass_through");
+assertMaxAction(MAX_HOSTNAME, `${MAX_LIBRARY_SAVE_PATH}/`, "not_found");
 assertMaxAction(MAX_HOSTNAME, MAX_PROMO_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_PROMO_ANALYTICS_PATH, "pass_through");
 assertMaxAction(MAX_HOSTNAME, MAX_RATING_PATH, "pass_through");

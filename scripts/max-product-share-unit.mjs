@@ -58,10 +58,11 @@ const bridgeSource = readFileSync(join(process.cwd(), "src/lib/max/bridge.ts"), 
 assert.match(shareSource, /shareMaxContent/);
 assert.match(shareSource, /copyTextToClipboard/);
 assert.match(shareSource, /platform === "desktop"/);
-assert.match(buttonSource, /Поделиться|MAX_PRODUCT_SHARE_BUTTON_LABEL/);
+assert.match(buttonSource, /aria-label="Поделиться"/);
+assert.match(buttonSource, /data-practice-share-button/);
 assert.match(buttonSource, /Ссылка скопирована|MAX_PRODUCT_SHARE_COPIED_TOAST/);
-assert.match(buttonSource, /MAX_TAB_BAR_HEIGHT_PX/);
 assert.match(buttonSource, /data-max-product-share-toast/);
+assert.doesNotMatch(buttonSource, /FEATURED_CARD_SECONDARY_CTA_CLASS/);
 assert.match(bridgeSource, /shareMaxContent/);
 assert.doesNotMatch(shareSource, /initDataUnsafe|MAX_BOT_TOKEN/);
 

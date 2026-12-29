@@ -12,6 +12,10 @@ import { resolveMaxExactPractice, type MaxExactPracticeDeps } from "@/lib/max/ex
 import { buildMaxProductDeepLink } from "@/lib/max/startapp";
 import { mapCuratedMaxRecommendations } from "@/lib/max/product-recommendations";
 import { toMaxProductContentTracks, type MaxProductDetailView } from "@/lib/max/product-view";
+import {
+  createSupabaseLibrarySavesStore,
+  listSavedPracticeIds,
+} from "@/lib/library/saves";
 import { resolveMiniAppNextStep } from "@/lib/mini-app/next-step";
 import { getProductCoverDisplayUrl } from "@/lib/products/cover-display";
 import {
@@ -257,6 +261,19 @@ export async function getMaxPublishedProduct(
         "lg",
       ) ?? product.coverUrl;
 
+    let isSaved = false;
+    if (userId) {
+      try {
+        const savedIds = await listSavedPracticeIds(
+          createSupabaseLibrarySavesStore(service),
+          { userId, practiceIds: [product.id] },
+        );
+        isSaved = savedIds.includes(product.id);
+      } catch {
+        isSaved = false;
+      }
+    }
+
     let qualifiedListenCount = 0;
     try {
       const metrics = await loadCatalogListingSortMetrics(
@@ -275,6 +292,8 @@ export async function getMaxPublishedProduct(
         authorSlug: normalizedAuthor,
         productSlug: product.slug,
         shareUrl: buildMaxProductDeepLink(product.id),
+        practiceId: product.id,
+        isSaved,
         title: product.title,
         subtitle: resolvePracticeHeroSubtitle(product.subtitle, product.description),
         formatLabel: product.productTypeLabel,
