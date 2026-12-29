@@ -80,7 +80,6 @@ type MaxCatalogSearchProps = {
   onSelectProduct: (product: MaxCatalogProduct) => void;
   topicNavigationRequest?: MaxCatalogTopicNavigationRequest | null;
   saleMode?: boolean;
-  onExitSale?: () => void;
 };
 
 function SearchIcon() {
@@ -167,7 +166,6 @@ export default function MaxCatalogSearch({
   onSelectProduct,
   topicNavigationRequest = null,
   saleMode = false,
-  onExitSale,
 }: MaxCatalogSearchProps) {
   const guestTransport = useMiniAppGuestTransport();
   const inputId = useId();
@@ -1109,15 +1107,6 @@ export default function MaxCatalogSearch({
       {saleMode ? (
         <div className="mb-3">
           <SaleCampaignBanner campaign={fallbackSaleCampaign()} />
-          {onExitSale ? (
-            <button
-              type="button"
-              onClick={onExitSale}
-              className="mt-2 min-h-11 text-sm font-medium text-[#7042c5]"
-            >
-              Весь каталог
-            </button>
-          ) : null}
         </div>
       ) : null}
       <div
