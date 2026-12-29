@@ -28,6 +28,8 @@ const productSource = readFileSync(join(process.cwd(), "src/lib/max/product.ts")
 assert.match(productSource, /loadPublicPracticeTopicsSafe/);
 assert.match(productSource, /loadPublicPracticeSeoContent/);
 assert.match(productSource, /mapCuratedMaxRecommendations/);
+assert.match(productSource, /buildMaxProductDeepLink\(product\.id\)/);
+assert.match(productSource, /shareUrl: buildMaxProductDeepLink\(product\.id\)/);
 assert.match(productSource, /isPublicPracticeAppreciationVisible/);
 assert.match(productSource, /getPracticeRatingAggregate/);
 assert.match(productSource, /MAX_AUTHOR_RECOMMENDATIONS_LIMIT = MAX_AUTHOR_RECOMMENDATIONS/);

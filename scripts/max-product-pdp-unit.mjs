@@ -55,6 +55,7 @@ const single = mapCuratedMaxRecommendations({
 assert.equal(single.length, 1);
 
 const detail = readMaxProductDetail({
+  shareUrl: "https://max.ru/id507305817690_1_bot?startapp=p_11111111111141118111111111111111",
   title: "Тишина",
   subtitle: "Короткий подзаголовок",
   formatLabel: "Медитация",
@@ -77,6 +78,10 @@ const detail = readMaxProductDetail({
   rating: { enabled: true, aggregate: { totalStars: 8, ratingCount: 2 } },
   appreciation: { authorName: "Автор" },
 });
+assert.equal(
+  detail?.shareUrl,
+  "https://max.ru/id507305817690_1_bot?startapp=p_11111111111141118111111111111111",
+);
 assert.equal(detail?.metaLine, "Автор · 12 мин");
 assert.equal(detail?.recommendationsTitle, "Рекомендации автора");
 assert.equal(detail?.topics[0].title, "Сон");

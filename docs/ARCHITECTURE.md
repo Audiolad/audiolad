@@ -345,6 +345,18 @@ Timeweb Cloud
 открываются. Обычный каталог по-прежнему не показывает unlisted. Формат
 payload не меняется. VK launch остаётся catalog-listed.
 
+На карточке продукта в MAX Mini App кнопка «Поделиться» вызывает
+`window.WebApp.shareMaxContent({ text, link })`
+([MAX Bridge](https://dev.max.ru/docs/webapps/bridge/)). В `link`
+передаётся тот же product deep link. Получатель открывает мини-приложение
+сразу на этом продукте: сервер по-прежнему читает `start_param` только
+после HMAC. Если `shareMaxContent` недоступен (в том числе desktop MAX),
+клиент копирует ссылку и показывает «Ссылка скопирована». Карточки
+каталога отдельного меню не имеют: шаринг живёт на странице продукта.
+Превью `max.ru` собирает MAX по Open Graph бота, не по обложке продукта.
+Публичные страницы `audiolad.ru/practice/...` уже отдают `og:title`,
+`og:description` и `og:image`.
+
 Playlist deep link `startapp=l_<uuid плейлиста без дефисов>` (MAX only,
 `buildMaxPlaylistDeepLink` в `src/lib/max/startapp.ts`) после HMAC
 разрешается на сервере (`resolveMaxStartTarget`) только для плейлиста с
