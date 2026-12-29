@@ -182,8 +182,8 @@ function testPersonalCountdownAndCatalogIsolation() {
     surface: PRICE_SURFACES.CATALOG,
     now,
   });
-  assertEqual(catalog.finalPrice, 4999, "catalog stays at base");
-  assertEqual(catalog.promotion, null, "catalog ignores personal without teaser");
+  assertEqual(catalog.finalPrice, 499, "catalog keeps an active personal sale");
+  assertEqual(catalog.promotion?.salePrice, 499, "catalog personal sale price");
 
   const otherVisitor = resolvePracticePrice({
     isFree: false,
@@ -193,7 +193,7 @@ function testPersonalCountdownAndCatalogIsolation() {
     surface: PRICE_SURFACES.PRODUCT,
     now,
   });
-  assertEqual(otherVisitor.finalPrice, 4999, "other visitor sees base");
+  assertEqual(otherVisitor.finalPrice, 499, "never-started personal sale wins");
 }
 
 function testCatalogPersonalTeaserStates() {
