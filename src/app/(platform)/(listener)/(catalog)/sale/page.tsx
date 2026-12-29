@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import CatalogProductGrid from "@/components/products/CatalogProductGrid";
 import SaleCampaignBanner from "@/components/sale/SaleCampaignBanner";
-import SaleFestiveOfferBanner from "@/components/sale/SaleFestiveOfferBanner";
 import {
   CATALOG_LISTING_PAGE_SIZE,
   listPublishedCatalog,
@@ -152,8 +151,6 @@ export default async function SalePage({ searchParams }: SalePageProps) {
   return (
     <>
       <SaleCampaignBanner campaign={campaign} now={now} />
-
-      <SaleFestiveOfferBanner campaign={campaign} now={now} />
 
       {isSearchActive ? (
         <section className="mt-5" aria-labelledby="sale-search-results-heading">
