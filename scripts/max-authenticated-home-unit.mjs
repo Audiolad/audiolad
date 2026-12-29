@@ -69,7 +69,7 @@ const initialPromo = home.slice(
 );
 assert.match(
   initialPromo,
-  /if \(startTarget\?\.kind === "product" \|\| startTarget\?\.kind === "playlist"\) return null;\s*return readMaxPromoTargetFromLocation\(\);/,
+  /startTarget\?\.kind === "sale"[\s\S]*return null;\s*\}\s*return readMaxPromoTargetFromLocation\(\);/,
   "playlist targets ignore location promo during initialization",
 );
 

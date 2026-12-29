@@ -36,7 +36,11 @@ export function resolveInitialMaxPrimaryTab(
   if (startTarget?.kind === "playlist") {
     return "playlists";
   }
-  if (startTarget?.kind === "product" || startTarget?.kind === "promo") {
+  if (
+    startTarget?.kind === "product" ||
+    startTarget?.kind === "promo" ||
+    startTarget?.kind === "sale"
+  ) {
     return "catalog";
   }
   if (hasLocationPromo) {

@@ -5,10 +5,12 @@ import {
   parseProductStartPayload,
 } from "@/lib/mini-app/product-target";
 import { isValidPlaylistPublicSlug } from "@/lib/playlists/public-slug";
+import { SALE_CAMPAIGN_SLUG } from "@/lib/sale-campaign/defaults";
 
 export const MAX_MINI_APP_BOT_NAME = "id507305817690_1_bot";
 export const MAX_MINI_APP_DEEP_LINK_ORIGIN = "https://max.ru";
 export const AUDIOLAD_MAX_BOT_URL = `${MAX_MINI_APP_DEEP_LINK_ORIGIN}/${MAX_MINI_APP_BOT_NAME}`;
+export const MAX_SALE_START_PAYLOAD = "sale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -25,6 +27,9 @@ export type MaxStartTarget =
   | {
       kind: "playlist";
       playlistId: string;
+    }
+  | {
+      kind: "sale";
     };
 
 export type MaxResolvedStartTarget =
@@ -44,6 +49,9 @@ export type MaxResolvedStartTarget =
       kind: "playlist";
       playlistId: string;
       playlistSlug: string;
+    }
+  | {
+      kind: "sale";
     };
 
 export function buildMaxProductStartPayload(practiceId: string): string | null {
@@ -65,6 +73,11 @@ export function parseMaxStartPayload(
 ): MaxStartTarget | null {
   const normalized = payload?.trim();
   if (!normalized || normalized.length > 512) return null;
+
+  const saleToken = normalized.toLowerCase();
+  if (saleToken === MAX_SALE_START_PAYLOAD || saleToken === SALE_CAMPAIGN_SLUG) {
+    return { kind: "sale" };
+  }
 
   const product = parseProductStartPayload(normalized);
   if (product) {
@@ -109,6 +122,10 @@ export function buildMaxPlaylistDeepLink(playlistId: string): string | null {
   return payload ? buildMaxMiniAppDeepLink(payload) : null;
 }
 
+export function buildMaxSaleDeepLink(): string {
+  return buildMaxMiniAppDeepLink(MAX_SALE_START_PAYLOAD) as string;
+}
+
 export function resolveMaxPlaylistEditorLink(playlist: {
   id: string;
   visibility: string;
@@ -130,6 +147,10 @@ export function resolveMaxPlaylistEditorLink(playlist: {
 export function readMaxResolvedStartTarget(value: unknown): MaxResolvedStartTarget | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
+
+  if (row.kind === "sale") {
+    return { kind: "sale" };
+  }
 
   if (
     row.kind === "playlist" &&
