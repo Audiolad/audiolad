@@ -136,4 +136,39 @@ const keptCheaper = applySaleCampaignToResolvedPrice({
 });
 assert.equal(keptCheaper.finalPrice, 499);
 
+const neverStartedPersonal = resolvePracticePrice({
+  isFree: false,
+  basePrice: 2999,
+  promotions: [
+    {
+      id: "promo-25",
+      practiceId: "a4135654-c565-41da-abe5-9ef7d281aa9f",
+      name: "Личная",
+      promotionType: "personal_countdown",
+      salePrice: 499,
+      startsAt: null,
+      endsAt: null,
+      durationSeconds: 3600,
+      aboveTimerText: null,
+      belowButtonText: null,
+      isActive: true,
+      startToken: "c69df8079d1de167226cd637ef8fd9ef",
+      createdAt: "2026-12-01T00:00:00Z",
+      updatedAt: "2026-12-01T00:00:00Z",
+    },
+  ],
+  starts: [],
+  now: new Date("2026-12-30T12:00:00Z"),
+  surface: PRICE_SURFACES.CHECKOUT,
+});
+assert.equal(neverStartedPersonal.finalPrice, 499);
+const keptNeverStarted = applySaleCampaignToResolvedPrice({
+  resolved: neverStartedPersonal,
+  campaign,
+  authorSlug: "sergey-petrov",
+  now: new Date("2026-12-30T12:00:00Z"),
+});
+assert.equal(keptNeverStarted.finalPrice, 499);
+assert.equal(keptNeverStarted.basePrice, 2999);
+
 console.log("sale-campaign-unit: ok");

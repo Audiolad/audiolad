@@ -182,8 +182,8 @@ function testPreviewDoesNotNeedAStartRow() {
     surface: PRICE_SURFACES.PRODUCT,
     now,
   });
-  assert.equal(withoutStart.finalPrice, 4999, "real resolve needs a start row");
-  assert.equal(withoutStart.promotion, null);
+  assert.equal(withoutStart.finalPrice, 499, "never-started personal sale is the payable price");
+  assert.equal(withoutStart.promotion?.salePrice, 499);
 
   const preview = resolveAuthorPromoPreviewPrice({
     isFree: false,

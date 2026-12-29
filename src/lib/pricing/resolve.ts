@@ -8,7 +8,6 @@ import {
 } from "@/lib/pricing/personal-start";
 import {
   PRICE_PROMOTION_TYPES,
-  PRICE_SURFACES,
   type PersonalPromotionStart,
   type PricePromotionRecord,
   type PricePromotionType,
@@ -154,10 +153,10 @@ function personalCatalogTeaserOffer(
 /**
  * Picks at most one applicable promotion.
  * Calendar promotions apply on every surface using live sale_price.
- * Personal countdown applies on product/checkout only after a start, unless
- * `catalogPersonalTeaser` is set: then catalog may tease NEVER_STARTED or
- * ACTIVE personal (not EXPIRED).
- * NEVER_STARTED catalog teaser uses live promotion.sale_price.
+ * Personal countdown applies on every surface while the definition is active
+ * and the viewer has not expired it. NEVER_STARTED uses live promotion.sale_price.
+ * `catalogPersonalTeaser` is kept for callers; the price no longer depends on it.
+ * NEVER_STARTED uses live promotion.sale_price.
  * An active personal start uses start.salePriceSnapshot, not live sale_price,
  * and only when snapshot > 0 AND snapshot < the current practice base price.
  * Otherwise the effective price is the current base. The start row is not rewritten.
@@ -174,10 +173,6 @@ export function resolvePracticePrice(
       ? input.basePrice
       : 0;
   const nowMs = (input.now ?? new Date()).getTime();
-  const allowPersonal = input.surface !== PRICE_SURFACES.CATALOG;
-  const allowPersonalCatalogTeaser =
-    input.surface === PRICE_SURFACES.CATALOG &&
-    input.catalogPersonalTeaser === true;
 
   if (isFree || basePrice <= 0) {
     return {
@@ -214,43 +209,23 @@ export function resolvePracticePrice(
       continue;
     }
 
-    if (allowPersonalCatalogTeaser && isPersonalDefinitionActive(promotion)) {
-      const teaser = personalCatalogTeaserOffer(
+    if (!isPersonalDefinitionActive(promotion)) {
+      continue;
+    }
+
+    const personalOffer = personalCatalogTeaserOffer(
+      promotion,
+      input.starts,
+      nowMs,
+      basePrice,
+    );
+
+    if (personalOffer && (!winner || personalOffer.salePrice < winner.salePrice)) {
+      winner = {
         promotion,
-        input.starts,
-        nowMs,
-        basePrice,
-      );
-
-      if (teaser && (!winner || teaser.salePrice < winner.salePrice)) {
-        winner = {
-          promotion,
-          expiresAt: teaser.expiresAt,
-          salePrice: teaser.salePrice,
-        };
-      }
-
-      continue;
-    }
-
-    if (!allowPersonal || !isPersonalDefinitionActive(promotion)) {
-      continue;
-    }
-
-    const start = findActivePersonalStart(promotion, input.starts, nowMs);
-
-    if (!start) {
-      continue;
-    }
-
-    const salePrice = personalStartSalePrice(start, basePrice);
-
-    if (salePrice === null) {
-      continue;
-    }
-
-    if (!winner || salePrice < winner.salePrice) {
-      winner = { promotion, expiresAt: start.expiresAt, salePrice };
+        expiresAt: personalOffer.expiresAt,
+        salePrice: personalOffer.salePrice,
+      };
     }
   }
 
