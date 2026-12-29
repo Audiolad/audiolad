@@ -44,6 +44,8 @@ import type {
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { applySaleCampaignToCatalogProduct } from "@/lib/sale-campaign/catalog-product";
+import { loadSaleCampaignSafe } from "@/lib/sale-campaign/load";
 
 export type { MaxCatalogProduct };
 
@@ -58,6 +60,7 @@ export type ListMaxPublishedCatalogInput = {
   access?: CatalogAccessFilter | null;
   class?: CatalogClassFilter | null;
   sort?: CatalogSort | null;
+  sale?: boolean;
   getCatalogProducts?: typeof getPublishedCatalogProducts;
   searchCatalogProducts?: typeof searchPublishedCatalogProducts;
   getServiceClient?: typeof createServiceRoleClient;
@@ -194,6 +197,7 @@ function toMaxCatalogProduct(
     authorName: string | null;
     productTypeLabel: string;
     priceLabel: string;
+    compareAtPriceLabel?: string | null;
     isFree: boolean;
     gallery?: Parameters<typeof normalizeCatalogGallery>[0];
   },
@@ -215,6 +219,9 @@ function toMaxCatalogProduct(
     authorName: product.authorName,
     formatLabel: product.productTypeLabel,
     priceLabel: product.priceLabel,
+    ...(product.compareAtPriceLabel
+      ? { compareAtPriceLabel: product.compareAtPriceLabel }
+      : {}),
     isFree: product.isFree,
     publicMetrics,
     gallery: toPublicCatalogGallery(product.gallery),
@@ -247,6 +254,7 @@ async function listMaxPublishedCatalogImpl(
     const access = input.access ?? "all";
     const publicationClass = input.class ?? "all";
     const sort = input.sort ?? "new";
+    const saleCampaign = await loadSaleCampaignSafe(service);
     const products = normalizedQuery
       ? await (input.searchCatalogProducts ?? searchPublishedCatalogProducts)(
           service,
@@ -268,7 +276,19 @@ async function listMaxPublishedCatalogImpl(
           },
         );
 
-    const candidates = products.flatMap((product) => {
+    const pricedProducts = products.map((product) =>
+      applySaleCampaignToCatalogProduct(product, saleCampaign),
+    );
+    const scopedProducts = input.sale
+      ? pricedProducts.filter(
+          (product) =>
+            product.isFree !== true &&
+            Boolean(product.authorSlug) &&
+            saleCampaign.authorSlugs.includes(product.authorSlug ?? ""),
+        )
+      : pricedProducts;
+
+    const candidates = scopedProducts.flatMap((product) => {
       try {
         return [mapCatalogProductToListingItem(product)];
       } catch {
@@ -285,7 +305,7 @@ async function listMaxPublishedCatalogImpl(
     const allowedOrder = new Map(
       ranked.map((item, index) => [item.publication_id, index]),
     );
-    const filteredProducts = products
+    const filteredProducts = scopedProducts
       .filter((product) => allowedOrder.has(product.id))
       .sort(
         (left, right) =>

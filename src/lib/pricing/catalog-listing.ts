@@ -15,6 +15,8 @@ import {
   buildPracticePromoStartPath,
   buildPracticePublicPath,
 } from "@/lib/products/paths";
+import { applySaleCampaignToResolvedPrice } from "@/lib/sale-campaign/apply";
+import type { SaleCampaign } from "@/lib/sale-campaign/types";
 
 export type CatalogListingPriceView = {
   isFree: boolean;
@@ -75,15 +77,21 @@ export function buildCatalogListingPriceView(input: {
   productSlug: string;
   now?: Date;
   personalTeaser: boolean;
+  saleCampaign?: SaleCampaign | null;
 }): CatalogListingPriceView {
-  const resolved = resolvePracticePrice({
-    isFree: input.isFree,
-    basePrice: input.basePrice,
-    promotions: input.promotions,
-    starts: input.starts,
+  const resolved = applySaleCampaignToResolvedPrice({
+    resolved: resolvePracticePrice({
+      isFree: input.isFree,
+      basePrice: input.basePrice,
+      promotions: input.promotions,
+      starts: input.starts,
+      now: input.now,
+      surface: PRICE_SURFACES.CATALOG,
+      catalogPersonalTeaser: input.personalTeaser,
+    }),
+    campaign: input.saleCampaign ?? null,
+    authorSlug: input.authorSlug,
     now: input.now,
-    surface: PRICE_SURFACES.CATALOG,
-    catalogPersonalTeaser: input.personalTeaser,
   });
   const nowMs = (input.now ?? new Date()).getTime();
   const startToken = input.personalTeaser

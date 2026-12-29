@@ -60,7 +60,7 @@ export function resolveMaxProxyAction(
     return { action: "not_found" };
   }
 
-  if (isMaxHostname(hostname) && pathname === "/") {
+  if (isMaxHostname(hostname) && (pathname === "/" || pathname === "/sale")) {
     return { action: "rewrite_max_landing" };
   }
 

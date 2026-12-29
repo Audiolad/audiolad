@@ -144,6 +144,7 @@ export async function POST(request: Request) {
     access?: unknown;
     class?: unknown;
     sort?: unknown;
+    sale?: unknown;
   };
   const initData = body.initData;
   if (typeof initData !== "string") {
@@ -195,6 +196,7 @@ export async function POST(request: Request) {
     access?: typeof access.access;
     class?: typeof publicationClass.class;
     sort?: typeof sort.sort;
+    sale?: boolean;
   } = {};
   if (typeof body.query === "string") {
     catalogInput.query = body.query;
@@ -213,6 +215,10 @@ export async function POST(request: Request) {
   }
   if (sort.sort !== "new") {
     catalogInput.sort = sort.sort;
+  }
+  if (body.sale === true || body.sale === "1") {
+    catalogInput.sale = true;
+    catalogInput.access = "paid";
   }
 
   const catalog = await listMaxPublishedCatalog(catalogInput);

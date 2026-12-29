@@ -24,6 +24,7 @@ function catalogBody(query: {
   access?: string;
   publicationClass?: string;
   sort?: string;
+  sale?: boolean;
 }) {
   const body: Record<string, string> = {};
   if (query.query) body.query = query.query;

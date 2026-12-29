@@ -84,7 +84,10 @@ export default function DesktopShellSearch({
   const mounted = useClientMounted();
   const isDesktop = useListenerDesktopViewport();
   const isCatalogRoute =
-    pathname === "/catalog" || pathname.startsWith("/catalog");
+    pathname === "/catalog" ||
+    pathname.startsWith("/catalog") ||
+    pathname === "/sale" ||
+    pathname.startsWith("/sale");
   const isMyPracticesRoute =
     pathname === "/my-practices" || pathname.startsWith("/my-practices/");
 

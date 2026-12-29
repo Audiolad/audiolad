@@ -31,6 +31,9 @@ import {
   chunkIds,
 } from "@/lib/supabase/chunk";
 import { resolvePracticePrice } from "@/lib/pricing/resolve";
+import { applySaleCampaignToResolvedPrice } from "@/lib/sale-campaign/apply";
+import { loadSaleCampaignSafe } from "@/lib/sale-campaign/load";
+import type { SaleCampaign } from "@/lib/sale-campaign/types";
 import {
   PRICE_SURFACES,
   type PricePromotionRecord,
@@ -108,14 +111,19 @@ function mapPracticeRow(
   authorSlug: string,
   audioCount = 1,
   promotions: PricePromotionRecord[] = [],
+  saleCampaign: SaleCampaign | null = null,
 ): AuthorPublicProduct {
   const productKind = normalizeProductKind(row.product_kind);
-  const resolved = resolvePracticePrice({
-    isFree: row.is_free,
-    basePrice: row.price,
-    promotions,
-    starts: [],
-    surface: PRICE_SURFACES.CATALOG,
+  const resolved = applySaleCampaignToResolvedPrice({
+    resolved: resolvePracticePrice({
+      isFree: row.is_free,
+      basePrice: row.price,
+      promotions,
+      starts: [],
+      surface: PRICE_SURFACES.CATALOG,
+    }),
+    campaign: saleCampaign,
+    authorSlug,
   });
 
   return {
@@ -185,6 +193,7 @@ export async function loadAuthorPublicPageData(
     supabase,
     practiceIds,
   );
+  const saleCampaign = await loadSaleCampaignSafe(supabase);
   const audioCountMap = new Map<string, number>();
 
   if (practiceIds.length > 0) {
@@ -264,6 +273,7 @@ export async function loadAuthorPublicPageData(
       author.slug,
       audioCountMap.get(row.id as string) ?? 1,
       promotionsByPractice.get(row.id as string) ?? [],
+      saleCampaign,
     ),
   );
 
@@ -284,6 +294,7 @@ export async function loadAuthorPublicPageData(
       author.slug,
       1,
       promotionsByPractice.get(product.id) ?? [],
+      saleCampaign,
     ),
   );
 

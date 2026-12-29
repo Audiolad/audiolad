@@ -15,7 +15,7 @@ import { normalizeCatalogSearchQuery } from "@/lib/catalog/search";
 
 export type PlatformSearchListingState = Pick<
   CatalogHrefOptions,
-  "section" | "access" | "class" | "sort" | "sprint"
+  "section" | "access" | "class" | "sort" | "sprint" | "basePath"
 >;
 
 export const PLATFORM_SEARCH_DEBOUNCE_MS = 275;
@@ -24,7 +24,9 @@ export const PLATFORM_SEARCH_CATALOG_URL_DEBOUNCE_MS = 300;
 export type PlatformSearchMode = "suggest" | "catalog-inline";
 
 export function resolvePlatformSearchMode(pathname: string): PlatformSearchMode {
-  return pathname === "/catalog" ? "catalog-inline" : "suggest";
+  return pathname === "/catalog" || pathname === "/sale"
+    ? "catalog-inline"
+    : "suggest";
 }
 
 export function readPlatformSearchQueryFromParams(
@@ -49,6 +51,14 @@ export function readPlatformSearchListingFromParams(
     sort: params.get("sort"),
     sprint: params.get("sprint"),
   };
+}
+
+export function listingBasePathFromPathname(
+  pathname: string | null | undefined,
+): "/catalog" | "/sale" {
+  return pathname === "/sale" || pathname?.startsWith("/sale/")
+    ? "/sale"
+    : "/catalog";
 }
 
 export function buildPlatformSearchCatalogHref(

@@ -120,6 +120,7 @@ export type CatalogPriceViewer = {
   visitorId?: string | null;
   userId?: string | null;
   now?: Date;
+  saleCampaign?: import("@/lib/sale-campaign/types").SaleCampaign | null;
 };
 
 export type CatalogProductViewer = OrdinaryCatalogViewer & CatalogPriceViewer;
@@ -480,6 +481,7 @@ export async function mapPracticeRowsToCatalogProducts(
       productSlug: practice.slug,
       now: viewer?.now,
       personalTeaser,
+      saleCampaign: viewer?.saleCampaign ?? null,
     });
     const catalogPrice = listingPrice.isFree
       ? practice.price

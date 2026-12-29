@@ -84,6 +84,8 @@ export type CatalogListingQuery = {
   sort: CatalogSort;
   /** Audio sprint slug. Null means the ordinary catalog. */
   sprint?: string | null;
+  /** When true, listing is the platform sale catalog. */
+  sale?: boolean;
   cursor: string | null;
   limit: number;
 };
@@ -163,6 +165,7 @@ export function parseCatalogListingQuery(params: {
   kind?: string | null;
   sort?: string | null;
   sprint?: string | null;
+  sale?: string | boolean | null;
   cursor?: string | null;
   limit?: string | number | null;
 }): CatalogListingQuery {
@@ -176,6 +179,7 @@ export function parseCatalogListingQuery(params: {
     class: parseCatalogClassFilter(params.class ?? params.kind),
     sort: parseCatalogSort(params.sort),
     sprint: parseCatalogSprintSlug(params.sprint),
+    sale: params.sale === true || params.sale === "1" || params.sale === "true",
     cursor,
     limit: parseCatalogListingLimit(params.limit),
   };
@@ -374,6 +378,10 @@ export function buildCatalogListingApiUrl(
 
   if (query.sprint) {
     params.set("sprint", query.sprint);
+  }
+
+  if (query.sale) {
+    params.set("sale", "1");
   }
 
   if (query.cursor) {

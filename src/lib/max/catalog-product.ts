@@ -25,6 +25,7 @@ export type MaxCatalogProduct = {
   authorName: string | null;
   formatLabel: string;
   priceLabel: string;
+  compareAtPriceLabel?: string | null;
   isFree: boolean;
   publicMetrics: MaxCatalogPublicMetrics;
   /** Absent on recommendation rows; catalog payloads always send an array. */
@@ -99,6 +100,10 @@ export function readMaxCatalogProduct(value: unknown): MaxCatalogProduct | null 
     authorName: typeof product.authorName === "string" ? product.authorName : null,
     formatLabel: product.formatLabel,
     priceLabel: product.priceLabel,
+    compareAtPriceLabel:
+      typeof product.compareAtPriceLabel === "string"
+        ? product.compareAtPriceLabel
+        : null,
     isFree: product.isFree,
     publicMetrics: { qualifiedListenCount, totalStars },
     gallery,

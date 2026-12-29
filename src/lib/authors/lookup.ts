@@ -12,6 +12,8 @@ import { getProductPriceLabel, formatRubles } from "@/lib/products/price-format"
 import { loadPricePromotionsForPractices } from "@/lib/pricing/queries";
 import { resolvePracticePrice } from "@/lib/pricing/resolve";
 import { PRICE_SURFACES } from "@/lib/pricing/types";
+import { applySaleCampaignToResolvedPrice } from "@/lib/sale-campaign/apply";
+import { loadSaleCampaignSafe } from "@/lib/sale-campaign/load";
 
 export type PublicAuthorRow = {
   id: string;
@@ -103,14 +105,19 @@ export async function getAuthorPublishedPractices(
     supabase,
     rows.map((row) => row.id as string),
   );
+  const saleCampaign = await loadSaleCampaignSafe(supabase);
 
   const practices = rows.map((row) => {
-    const resolved = resolvePracticePrice({
-      isFree: row.is_free as boolean | null,
-      basePrice: row.price as number | null,
-      promotions: promotionsByPractice.get(row.id as string) ?? [],
-      starts: [],
-      surface: PRICE_SURFACES.CATALOG,
+    const resolved = applySaleCampaignToResolvedPrice({
+      resolved: resolvePracticePrice({
+        isFree: row.is_free as boolean | null,
+        basePrice: row.price as number | null,
+        promotions: promotionsByPractice.get(row.id as string) ?? [],
+        starts: [],
+        surface: PRICE_SURFACES.CATALOG,
+      }),
+      campaign: saleCampaign,
+      authorSlug,
     });
     const finalPrice = resolved.isFree
       ? (row.price as number | null)

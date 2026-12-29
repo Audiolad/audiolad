@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -17,6 +17,7 @@ import {
   type CatalogClassFilter,
 } from "@/lib/catalog/listing-contract";
 import {
+  listingBasePathFromPathname,
   readPlatformSearchListingFromParams,
   readPlatformSearchQueryFromParams,
   readPlatformSearchTopicFromParams,
@@ -70,7 +71,9 @@ export default function CatalogMobileFilters({
   const [draftAccess, setDraftAccess] = useState<CatalogAccessFilter>("all");
   const [draftClass, setDraftClass] = useState<CatalogClassFilter>("all");
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const listingBasePath = listingBasePathFromPathname(pathname);
   useSheetScrollLock(open, "catalog-filters");
 
   const searchQuery = readPlatformSearchQueryFromParams(searchParams);
@@ -171,6 +174,7 @@ export default function CatalogMobileFilters({
         class: draftClass,
         sort,
         sprint: listingFromUrl.sprint,
+        basePath: listingBasePath,
       }),
     );
   }
@@ -190,6 +194,7 @@ export default function CatalogMobileFilters({
         class: "all",
         sort,
         sprint: listingFromUrl.sprint,
+        basePath: listingBasePath,
       }),
     );
   }

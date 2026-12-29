@@ -23,6 +23,7 @@ import {
   loadOrdinaryCatalogViewer,
   resolveCatalogViewerUserId,
 } from "@/lib/catalog/visibility-query";
+import { loadSaleCampaignSafe } from "@/lib/sale-campaign/load";
 
 import {
   buildCatalogPublicMetrics,
@@ -548,14 +549,18 @@ export async function listPublishedCatalog(
     userId?: string | null;
     visitorId?: string | null;
     savesStore?: LibrarySavesAsyncStore;
+    now?: Date;
   } = {},
 ): Promise<CatalogListingResult> {
   const userId = await resolveCatalogViewerUserId(supabase, options.userId);
   const ordinaryViewer = await loadOrdinaryCatalogViewer(supabase, userId);
+  const saleCampaign = await loadSaleCampaignSafe(supabase);
   const viewer: CatalogProductViewer = {
     ...ordinaryViewer,
     visitorId: options.visitorId ?? null,
     userId,
+    now: options.now,
+    saleCampaign,
   };
 
   let sprintProductIds: string[] | null = null;
@@ -572,7 +577,7 @@ export async function listPublishedCatalog(
   }
   const sprintIdSet = sprintProductIds ? new Set(sprintProductIds) : null;
 
-  const products = query.q
+  const loadedProducts = query.q
     ? (
         await searchPublishedCatalogProducts(supabase, {
           query: query.q,
@@ -590,6 +595,14 @@ export async function listPublishedCatalog(
         catalogType: query.class,
         viewer,
       });
+  const products = query.sale
+    ? loadedProducts.filter(
+        (product) =>
+          product.isFree !== true &&
+          Boolean(product.authorSlug) &&
+          saleCampaign.authorSlugs.includes(product.authorSlug ?? ""),
+      )
+    : loadedProducts;
 
   const candidates = filterCatalogListingItems(
     products.flatMap((product) => {
