@@ -483,7 +483,7 @@ REVOKE ALL ON FUNCTION public.sale_campaign_discounted_price(integer, integer) F
 REVOKE ALL ON FUNCTION public.sale_campaign_is_active(public.platform_sale_campaigns, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.ensure_sale_campaign_promotion(uuid, public.platform_sale_campaigns, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sync_sale_campaign_promotions(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.sale_campaign_discounted_price(integer, integer) TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.resolve_practice_effective_price(uuid, text, text, uuid, timestamptz) TO anon, authenticated, service_role;
+-- Price resolve stays SECURITY DEFINER and keeps the grants from earlier migrations.
+-- The discount helper is internal and is not granted to anon or authenticated.
 
 COMMIT;

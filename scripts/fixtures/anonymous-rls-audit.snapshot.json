@@ -6829,6 +6829,16 @@
       "file": "supabase/migrations/20271204120000_author_page_playlists.sql",
       "kind": "execute",
       "statement": "GRANT EXECUTE ON FUNCTION public.set_playlist_author_page_visibility(uuid, uuid, boolean) TO authenticated;"
+    },
+    {
+      "file": "supabase/migrations/20271229120000_platform_sale_campaigns.sql",
+      "kind": "policy",
+      "statement": "CREATE POLICY platform_sale_campaigns_read ON public.platform_sale_campaigns FOR SELECT TO anon, authenticated USING (true);"
+    },
+    {
+      "file": "supabase/migrations/20271229120000_platform_sale_campaigns.sql",
+      "kind": "table",
+      "statement": "GRANT SELECT ON public.platform_sale_campaigns TO anon, authenticated;"
     }
   ]
 }
