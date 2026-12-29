@@ -21,6 +21,7 @@ import MaxCatalogProductSort from "@/components/max/MaxCatalogProductSort";
 import MaxCatalogSections from "@/components/max/MaxCatalogSections";
 import MaxCatalogTopicsSheet from "@/components/max/MaxCatalogTopicsSheet";
 import SaleCampaignBanner from "@/components/sale/SaleCampaignBanner";
+import SaleFestiveOfferBanner from "@/components/sale/SaleFestiveOfferBanner";
 import type { CatalogPublicSort } from "@/lib/catalog/listing-filters";
 import { fallbackSaleCampaign } from "@/lib/sale-campaign/load";
 
@@ -1177,12 +1178,18 @@ export default function MaxCatalogSearch({
         </div>
       </div>
 
-      <MaxCatalogSections
-        activeSection={activeSection}
-        onSelectSection={selectSection}
-      />
+      {saleMode ? (
+        <SaleFestiveOfferBanner campaign={fallbackSaleCampaign()} />
+      ) : (
+        <>
+          <MaxCatalogSections
+            activeSection={activeSection}
+            onSelectSection={selectSection}
+          />
 
-      <MaxCatalogProductSort sort={catalogSort} onChange={applyCatalogSort} />
+          <MaxCatalogProductSort sort={catalogSort} onChange={applyCatalogSort} />
+        </>
+      )}
 
       {searchStatus === "searching" ? (
         <p className="mt-3 text-sm text-[#6c5d94]">Ищем…</p>
