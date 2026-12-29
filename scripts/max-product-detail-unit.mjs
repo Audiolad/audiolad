@@ -95,6 +95,8 @@ assert.match(detailSource, /Рекомендации автора|recommendation
 assert.match(detailSource, /aria-label="Темы практики"/);
 assert.match(detailSource, /Темы/);
 assert.match(detailSource, /onClick=\{\(\) => onOpenTopic\(topic\.key\)\}/);
+assert.match(detailSource, /product\.shareUrl/);
+assert.match(detailSource, /<MaxProductShareButton/);
 assert.match(detailSource, /<MaxProductLegalFooter/);
 assert.match(legalFooterSource, /LEGAL_LINKS\.map/);
 assert.match(legalFooterSource, /https:\/\/audiolad\.ru/);
@@ -115,6 +117,7 @@ const fieldOrder = [
   "product.isFree",
   "product.priceLabel",
   "listenSlot",
+  "MaxProductShareButton",
   "MaxProductRating",
   "product.appreciation",
   "product.topics",

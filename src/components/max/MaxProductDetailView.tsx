@@ -12,6 +12,7 @@ import FeaturedProductCard, {
 import MaxAuthorAppreciation from "@/components/max/MaxAuthorAppreciation";
 import MaxProductRating from "@/components/max/MaxProductRating";
 import MaxProductLegalFooter from "@/components/max/MaxProductLegalFooter";
+import MaxProductShareButton from "@/components/max/MaxProductShareButton";
 import MiniAppGuestRating from "@/components/mini-app/MiniAppGuestRating";
 import MiniAppNextStep from "@/components/mini-app/MiniAppNextStep";
 import PracticeHeroGallery from "@/components/products/practice-page/PracticeHeroGallery";
@@ -132,6 +133,13 @@ export default function MaxProductDetailView({
                 qualifiedListenCount={product.qualifiedListenCount}
               />
             </div>
+            {product.shareUrl ? (
+              <MaxProductShareButton
+                shareUrl={product.shareUrl}
+                title={product.title}
+                subtitle={product.subtitle}
+              />
+            ) : null}
           </div>
         </FeaturedProductCard>
       </section>

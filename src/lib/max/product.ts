@@ -9,6 +9,7 @@ import {
 import { loadCatalogListingSortMetrics } from "@/lib/catalog/sort-metrics";
 import { GUEST_ORDINARY_CATALOG_VIEWER } from "@/lib/catalog/visibility-query";
 import { resolveMaxExactPractice, type MaxExactPracticeDeps } from "@/lib/max/exact-product";
+import { buildMaxProductDeepLink } from "@/lib/max/startapp";
 import { mapCuratedMaxRecommendations } from "@/lib/max/product-recommendations";
 import { toMaxProductContentTracks, type MaxProductDetailView } from "@/lib/max/product-view";
 import { resolveMiniAppNextStep } from "@/lib/mini-app/next-step";
@@ -273,6 +274,7 @@ export async function getMaxPublishedProduct(
       product: {
         authorSlug: normalizedAuthor,
         productSlug: product.slug,
+        shareUrl: buildMaxProductDeepLink(product.id),
         title: product.title,
         subtitle: resolvePracticeHeroSubtitle(product.subtitle, product.description),
         formatLabel: product.productTypeLabel,

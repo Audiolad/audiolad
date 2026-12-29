@@ -1,3 +1,4 @@
+import { readMaxProductShareUrl } from "@/lib/max/share-product";
 import { readMiniAppNextStep, type MiniAppNextStep } from "@/lib/mini-app/next-step";
 
 export type MaxProductGallerySlide = {
@@ -36,6 +37,8 @@ export type MaxProductContentTrack = {
 };
 
 export type MaxProductDetailView = {
+  /** MAX mini-app deep link for this product; null hides the share action. */
+  shareUrl: string | null;
   title: string;
   subtitle: string | null;
   formatLabel: string;
@@ -204,6 +207,7 @@ export function readMaxProductDetail(value: unknown): MaxProductDetailView | nul
       : 0;
 
   return {
+    shareUrl: readMaxProductShareUrl(value.shareUrl),
     title,
     subtitle,
     formatLabel,

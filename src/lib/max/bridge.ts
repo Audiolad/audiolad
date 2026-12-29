@@ -21,11 +21,27 @@ export type MaxBridgeSnapshot = {
   version: string | null;
 };
 
+export type MaxShareContentParams = {
+  text?: string;
+  link?: string;
+};
+
+export type MaxShareContentResult = {
+  status?: unknown;
+};
+
 type MaxWebAppLike = {
   initData?: unknown;
   platform?: unknown;
   version?: unknown;
   openLink?: (url: string) => void;
+  openMaxLink?: (url: string) => void;
+  shareMaxContent?: (
+    params: MaxShareContentParams,
+  ) => Promise<MaxShareContentResult> | MaxShareContentResult;
+  shareContent?: (
+    params: MaxShareContentParams,
+  ) => Promise<MaxShareContentResult> | MaxShareContentResult;
 };
 
 const EMPTY_SNAPSHOT: MaxBridgeSnapshot = {
