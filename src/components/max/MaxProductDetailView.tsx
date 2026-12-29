@@ -11,6 +11,7 @@ import FeaturedProductCard, {
 } from "@/components/home/FeaturedProductCard";
 import MaxAuthorAppreciation from "@/components/max/MaxAuthorAppreciation";
 import MaxProductRating from "@/components/max/MaxProductRating";
+import MaxProductHeartButton from "@/components/max/MaxProductHeartButton";
 import MaxProductLegalFooter from "@/components/max/MaxProductLegalFooter";
 import MaxProductShareButton from "@/components/max/MaxProductShareButton";
 import MiniAppGuestRating from "@/components/mini-app/MiniAppGuestRating";
@@ -104,6 +105,26 @@ export default function MaxProductDetailView({
               slides={slides}
               priority
               showMobileDots
+              showAddToPlaylist={false}
+              heartControl={
+                product.practiceId ? (
+                  <MaxProductHeartButton
+                    practiceId={product.practiceId}
+                    initialSaved={product.isSaved}
+                    guestMode={guestMode}
+                    onRequestLogin={onRequestLogin}
+                  />
+                ) : null
+              }
+              shareControl={
+                product.shareUrl ? (
+                  <MaxProductShareButton
+                    shareUrl={product.shareUrl}
+                    title={product.title}
+                    subtitle={product.subtitle}
+                  />
+                ) : null
+              }
             />
           }
         >
@@ -133,13 +154,6 @@ export default function MaxProductDetailView({
                 qualifiedListenCount={product.qualifiedListenCount}
               />
             </div>
-            {product.shareUrl ? (
-              <MaxProductShareButton
-                shareUrl={product.shareUrl}
-                title={product.title}
-                subtitle={product.subtitle}
-              />
-            ) : null}
           </div>
         </FeaturedProductCard>
       </section>

@@ -39,6 +39,9 @@ export type MaxProductContentTrack = {
 export type MaxProductDetailView = {
   /** MAX mini-app deep link for this product; null hides the share action. */
   shareUrl: string | null;
+  /** Practice UUID for the library heart. Null hides the heart. */
+  practiceId: string | null;
+  isSaved: boolean;
   title: string;
   subtitle: string | null;
   formatLabel: string;
@@ -208,6 +211,14 @@ export function readMaxProductDetail(value: unknown): MaxProductDetailView | nul
 
   return {
     shareUrl: readMaxProductShareUrl(value.shareUrl),
+    practiceId:
+      typeof value.practiceId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        value.practiceId,
+      )
+        ? value.practiceId.toLowerCase()
+        : null,
+    isSaved: value.isSaved === true,
     title,
     subtitle,
     formatLabel,

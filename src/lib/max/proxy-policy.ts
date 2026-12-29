@@ -15,6 +15,7 @@ import {
   isMaxAppreciationPath,
   isMaxHostname,
   isMaxLibraryPath,
+  isMaxLibrarySavePath,
   isMaxProfilePath,
   isMaxSessionLinkPath,
   isMaxSessionUnlinkPath,
@@ -78,6 +79,7 @@ export function resolveMaxProxyAction(
       isMaxSessionUnlinkPath(pathname) ||
       isMaxProfilePath(pathname) ||
       isMaxLibraryPath(pathname) ||
+      isMaxLibrarySavePath(pathname) ||
       isMaxCatalogPath(pathname) ||
       isMaxPlaylistsCatalogPath(pathname) ||
       isMaxPlaylistsDetailPath(pathname) ||

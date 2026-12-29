@@ -82,6 +82,8 @@ assert.equal(
   detail?.shareUrl,
   "https://max.ru/id507305817690_1_bot?startapp=p_11111111111141118111111111111111",
 );
+assert.equal(detail?.practiceId, null);
+assert.equal(detail?.isSaved, false);
 assert.equal(detail?.metaLine, "Автор · 12 мин");
 assert.equal(detail?.recommendationsTitle, "Рекомендации автора");
 assert.equal(detail?.topics[0].title, "Сон");

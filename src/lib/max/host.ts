@@ -27,6 +27,9 @@ export const MAX_PROFILE_PATH = "/api/max/profile";
  */
 export const MAX_LIBRARY_PATH = "/api/max/library";
 
+/** HMAC-verify linked MAX identity, then save or unsave a catalog product. */
+export const MAX_LIBRARY_SAVE_PATH = "/api/max/library/save";
+
 /** HMAC-verify linked MAX identity, then return the read-only MAX catalog. */
 export const MAX_CATALOG_PATH = "/api/max/catalog";
 
@@ -95,6 +98,10 @@ export function isMaxProfilePath(pathname: string): boolean {
 
 export function isMaxLibraryPath(pathname: string): boolean {
   return pathname === MAX_LIBRARY_PATH;
+}
+
+export function isMaxLibrarySavePath(pathname: string): boolean {
+  return pathname === MAX_LIBRARY_SAVE_PATH;
 }
 
 export function isMaxCatalogPath(pathname: string): boolean {

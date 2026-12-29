@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 
 import { ResponsiveCoverImage } from "@/components/images/ResponsiveImage";
@@ -33,6 +34,12 @@ type PracticeHeroGalleryProps = {
   shareTitle?: string;
   sharePath?: string;
   shareSubtitle?: string | null;
+  /** Web product pages keep the playlist button. Mini-app hosts can hide it. */
+  showAddToPlaylist?: boolean;
+  /** Replaces the default heart when the host has its own save flow. */
+  heartControl?: ReactNode;
+  /** Replaces the web share button when the host has its own share flow. */
+  shareControl?: ReactNode;
 };
 
 function PracticeHeroCoverPicture({
@@ -105,6 +112,9 @@ export default function PracticeHeroGallery({
   shareTitle = "",
   sharePath = "",
   shareSubtitle = null,
+  showAddToPlaylist = true,
+  heartControl = null,
+  shareControl = null,
 }: PracticeHeroGalleryProps) {
   const pages = buildCoverFirstHeroSlides(
     { displayUrl: cover.displayUrl, alt: cover.alt },
@@ -191,28 +201,29 @@ export default function PracticeHeroGallery({
     syncIndex();
   }, [syncIndex]);
 
-  const share = sharePath ? (
+  const share = shareControl ?? (sharePath ? (
     <PracticeProductShareButton
       title={shareTitle}
       path={sharePath}
       subtitle={shareSubtitle}
     />
-  ) : null;
+  ) : null);
+  const heart = heartControl ?? (heartProduct ? (
+    <CatalogProductHeartButton
+      product={heartProduct}
+      isAuthenticated={isAuthenticated}
+      signInReturnPath={signInReturnPath}
+      className="relative"
+    />
+  ) : null);
   const coverActions =
-    heartProduct || share ? (
+    heart || share ? (
       <div
         data-practice-hero-cover-actions
         className="absolute top-2 right-2 z-10 flex items-center gap-1.5"
       >
-        {heartProduct ? (
-          <CatalogProductHeartButton
-            product={heartProduct}
-            isAuthenticated={isAuthenticated}
-            signInReturnPath={signInReturnPath}
-            className="relative"
-          />
-        ) : null}
-        {heartProduct ? (
+        {heart}
+        {showAddToPlaylist && heartProduct ? (
           <ProductAddToPlaylistButton
             practiceId={heartProduct.id}
             practiceTitle={shareTitle}

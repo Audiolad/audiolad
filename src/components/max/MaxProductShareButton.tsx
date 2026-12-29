@@ -1,11 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 
-import { FEATURED_CARD_SECONDARY_CTA_CLASS } from "@/components/home/FeaturedProductCard";
-import { MAX_TAB_BAR_HEIGHT_PX } from "@/lib/max/primary-tabs";
 import {
-  MAX_PRODUCT_SHARE_BUTTON_LABEL,
   MAX_PRODUCT_SHARE_COPIED_TOAST,
   MAX_PRODUCT_SHARE_FAILED_TOAST,
   shareMaxProduct,
@@ -27,11 +24,13 @@ export default function MaxProductShareButton({
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2400);
+    const timer = window.setTimeout(() => setToast(null), 2800);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  async function handleShare() {
+  async function handleShare(event: MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
     if (pending) return;
     setPending(true);
     try {
@@ -44,29 +43,45 @@ export default function MaxProductShareButton({
   }
 
   return (
-    <div className="mt-3" data-max-product-share="">
+    <>
       <button
         type="button"
-        onClick={() => {
-          void handleShare();
-        }}
+        data-practice-share-button
+        data-max-product-share=""
+        aria-label="Поделиться"
         disabled={pending}
-        className={`${FEATURED_CARD_SECONDARY_CTA_CLASS} w-full justify-center`}
+        onClick={(event) => {
+          void handleShare(event);
+        }}
+        className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-[#4b2f86] shadow-[0_4px_12px_rgba(36,19,63,0.28)] before:absolute before:-inset-1 before:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
-        {MAX_PRODUCT_SHARE_BUTTON_LABEL}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="h-[18px] w-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 3v11" />
+          <path d="M8.5 6.5 12 3l3.5 3.5" />
+          <path d="M7 11v7.25A1.75 1.75 0 0 0 8.75 20h6.5A1.75 1.75 0 0 0 17 18.25V11" />
+        </svg>
       </button>
       {toast ? (
-        <p
+        <div
+          className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4"
           role="status"
-          className="fixed inset-x-4 z-20 mx-auto max-w-lg rounded-2xl border border-[#eadff8] bg-white px-4 py-3 text-center text-sm font-medium text-[#7042c5] shadow-[0_10px_28px_rgba(91,62,145,0.12)]"
-          style={{
-            bottom: `calc(${MAX_TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom, 0px) + 12px)`,
-          }}
+          aria-live="polite"
           data-max-product-share-toast=""
         >
-          {toast}
-        </p>
+          <p className="rounded-full bg-[#25135c] px-4 py-2 text-sm text-white shadow-lg">
+            {toast}
+          </p>
+        </div>
       ) : null}
-    </div>
+    </>
   );
 }
