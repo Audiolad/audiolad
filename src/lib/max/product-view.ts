@@ -48,7 +48,15 @@ export type MaxProductDetailView = {
   coverUrl: string | null;
   metaLine: string | null;
   priceLabel: string;
+  /** Pre-sale price label. Null when the listing has no compare-at price. */
+  compareAtPriceLabel: string | null;
+  /** Server listing price in kopecks, for the checkout expected-amount guard. */
+  priceMinor: number | null;
+  /** Calendar sale end, same instant the web product page prints after «Акция до». */
+  promotionEndsAt: string | null;
   isFree: boolean;
+  /** Linked listener already has full listen access. Guests stay false. */
+  owned: boolean;
   qualifiedListenCount: number;
   gallery: MaxProductGallerySlide[];
   topics: Array<{ key: string; title: string }>;
@@ -225,7 +233,22 @@ export function readMaxProductDetail(value: unknown): MaxProductDetailView | nul
     coverUrl,
     metaLine,
     priceLabel,
+    compareAtPriceLabel:
+      typeof value.compareAtPriceLabel === "string" && value.compareAtPriceLabel.trim()
+        ? value.compareAtPriceLabel
+        : null,
+    priceMinor:
+      typeof value.priceMinor === "number" &&
+      Number.isSafeInteger(value.priceMinor) &&
+      value.priceMinor > 0
+        ? value.priceMinor
+        : null,
+    promotionEndsAt:
+      typeof value.promotionEndsAt === "string" && value.promotionEndsAt.trim()
+        ? value.promotionEndsAt
+        : null,
     isFree: value.isFree,
+    owned: value.owned === true,
     qualifiedListenCount,
     gallery,
     topics,
